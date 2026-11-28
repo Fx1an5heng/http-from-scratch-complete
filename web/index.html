@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>研习室 · AI 学习助手</title>
+  <link rel="stylesheet" href="/app.css?v=2">
+  <script src="/app.js?v=3" defer></script>
+</head>
+<body>
+  <main id="auth" class="auth" hidden>
+    <div class="auth-intro">
+      <p class="brand"><span>&gt;_</span> 研习室</p>
+      <h1>把技术问题<br>问到明白为止。</h1>
+      <p>用一段对话梳理一个概念，随时回来接着学。</p>
+    </div>
+    <form id="account-form" class="auth-form">
+      <h2 id="auth-title">登录研习室</h2>
+      <label>用户名 <input name="username" required minlength="3" maxlength="32" pattern="[a-z0-9_]+" autocomplete="username"></label>
+      <label>密码 <input name="password" required type="password" minlength="8" maxlength="128" autocomplete="current-password"></label>
+      <p id="auth-status" role="status"></p>
+      <button class="primary" type="submit" id="account-submit">登录</button>
+      <button class="link-button" type="button" id="mode">创建账号</button>
+    </form>
+  </main>
+  <main id="studio" class="studio" hidden>
+    <aside class="sidebar">
+      <p class="brand"><span>&gt;_</span> 研习室</p>
+      <button id="new" class="outline">＋ 新建对话</button>
+      <div class="shelf">
+        <h2>历史对话</h2>
+        <ul id="conversations"></ul>
+        <button id="more" class="link-button" hidden>加载更多</button>
+      </div>
+      <div class="account"><span id="identity"></span><button id="logout" class="link-button">退出</button></div>
+    </aside>
+    <section class="workspace" aria-label="聊天">
+      <header><h1 id="topic">新对话</h1><select id="model" aria-label="模型" hidden></select></header>
+      <div id="scroll-area" class="scroll-area">
+        <section id="welcome" class="welcome">
+          <h2>今天想搞懂什么？</h2>
+          <div class="suggestions">
+            <button type="button">解释 TCP 粘包，并举个例子</button>
+            <button type="button">为什么数据库连接池需要 RAII？</button>
+            <button type="button">比较 epoll 和 poll 的工作方式</button>
+          </div>
+        </section>
+        <ol id="messages" aria-live="polite"></ol>
+        <article id="stream-preview" hidden aria-live="polite"><strong>研习助手</strong><p></p></article>
+      </div>
+      <form id="ask">
+        <p id="chat-status" role="status"></p>
+        <div class="media-bar">
+          <section id="image-tool" class="image-tool" aria-label="图片分类" hidden>
+            <div class="image-toolbar">
+              <button id="image-choose" class="image-choice" type="button">选择图片分类</button>
+              <span class="image-hint">JPG / PNG · 750 KB 以内</span>
+              <input id="image-file" type="file" accept="image/png,image/jpeg" hidden>
+            </div>
+            <div id="image-card" class="image-card" hidden>
+              <img id="image-preview" alt="所选图片预览" width="56" height="56" hidden>
+              <div class="image-info">
+                <p id="image-name" class="image-name"></p>
+                <p id="image-status" class="image-status" role="status"></p>
+                <div id="image-result" class="image-result" hidden>
+                  <strong id="image-class"></strong>
+                  <span id="image-confidence"></span>
+                  <p id="image-tip" hidden>置信度较低，可换一张主体更清楚的图片。</p>
+                </div>
+              </div>
+              <div class="image-actions">
+                <button id="image-retry" class="link-button" type="button" hidden>重试</button>
+                <button id="image-clear" class="link-button" type="button">清除</button>
+              </div>
+            </div>
+          </section>
+          <audio id="playback" controls preload="none" hidden></audio>
+        </div>
+        <div class="compose">
+          <textarea id="question" aria-label="问题" placeholder="写下你的问题…" rows="2" maxlength="4096"></textarea>
+          <button id="send" class="primary" type="submit">发送</button>
+        </div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

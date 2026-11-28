@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!CMakeLists.txt
+!include/
+!include/**
+!src/
+!src/**
+!web/
+!web/**
+!frontend/
+!frontend/dist/
+!frontend/dist/**
+!sql/
+!sql/**
+!scripts/
+!scripts/fetch_onnxruntime.sh

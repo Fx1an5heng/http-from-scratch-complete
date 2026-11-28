@@ -1,0 +1,8 @@
+BasedOnStyle: LLVM
+IndentWidth: 4
+BreakBeforeBraces: Allman
+ColumnLimit: 100
+AlignAfterOpenBracket: DontAlign
+ContinuationIndentWidth: 4
+AllowShortIfStatementsOnASingleLine: true
+AllowShortBlocksOnASingleLine: true

@@ -1,0 +1,102 @@
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: ai_study
+      MYSQL_USER: study
+      MYSQL_PASSWORD: ${STUDY_MYSQL_PASSWORD:?Set STUDY_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${STUDY_MYSQL_ROOT_PASSWORD:?Set STUDY_MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql/001_chat_schema.sql:/docker-entrypoint-initdb.d/001_chat_schema.sql:ro
+      - ./sql/002_accounts.sql:/docker-entrypoint-initdb.d/002_accounts.sql:ro
+      - ./sql/003_models.sql:/docker-entrypoint-initdb.d/003_models.sql:ro
+      - ./sql/004_chat_outbox.sql:/docker-entrypoint-initdb.d/004_chat_outbox.sql:ro
+      - ./sql/005_speech.sql:/docker-entrypoint-initdb.d/005_speech.sql:ro
+      - ./sql/006_outbox_quarantine.sql:/docker-entrypoint-initdb.d/006_outbox_quarantine.sql:ro
+      - ./sql/007_conversation_activity.sql:/docker-entrypoint-initdb.d/007_conversation_activity.sql:ro
+      - ./deploy/mysql-app-grants.sql:/docker-entrypoint-initdb.d/099_app_grants.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql --protocol=TCP -h 127.0.0.1 -u study -Nse 'SELECT 1 FROM ai_study.visible_chat_messages LIMIT 1'"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: study-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: study
+      RABBITMQ_DEFAULT_PASS: ${STUDY_MQ_PASSWORD:?Set STUDY_MQ_PASSWORD}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    image: ${STUDY_IMAGE:-http-study:local}
+    build: .
+    env_file:
+      - path: ./config/study.env
+        required: false
+    environment:
+      HTTP_ORIGIN: https://localhost:${STUDY_HTTPS_PORT:-8443}
+      HTTP_TRUST_PROXY: "1"
+      MYSQL_HOST: tcp://mysql:3306
+      MYSQL_USER: study
+      MYSQL_PASSWORD: ${STUDY_MYSQL_PASSWORD:?Set STUDY_MYSQL_PASSWORD}
+      REDIS_HOST: redis
+      MQ_HOST: rabbitmq
+      MQ_USER: study
+      MQ_PASSWORD: ${STUDY_MQ_PASSWORD:?Set STUDY_MQ_PASSWORD}
+    ports:
+      - "127.0.0.1:${STUDY_HTTPS_PORT:-8443}:8443"
+    volumes:
+      - ${STUDY_ASSET_DIR:-./build/final-media}:/models:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/readyz"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+    stop_grace_period: 120s
+
+  caddy:
+    image: caddy:2-alpine
+    network_mode: service:app
+    environment:
+      STUDY_SITE: https://localhost:8443
+      STUDY_TLS_DIRECTIVE: tls internal
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+        restart: true
+
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:
+  caddy-data:

@@ -1,0 +1,69 @@
+name: Linux build and tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install build and test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake curl python3 libboost-dev libmysqlcppconn-dev \
+            nlohmann-json3-dev libcurl4-openssl-dev libssl-dev libargon2-dev \
+            libhiredis-dev librabbitmq-dev libopencv-core-dev libopencv-dnn-dev \
+            libopencv-imgproc-dev libopencv-imgcodecs-dev mysql-server redis-server redis-tools \
+            rabbitmq-server caddy openssl
+
+      - name: Build Muduo
+        env:
+          MUDUO_REV: f1fc77e0c13b80e5086ff457362c8a86d1b609d4
+        run: |
+          mkdir -p "$RUNNER_TEMP/muduo"
+          curl -fsSL --retry 3 "https://codeload.github.com/chenshuo/muduo/tar.gz/$MUDUO_REV" \
+            -o "$RUNNER_TEMP/muduo.tar.gz"
+          tar -xzf "$RUNNER_TEMP/muduo.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/muduo"
+          cmake -S "$RUNNER_TEMP/muduo" -B "$RUNNER_TEMP/muduo/build" \
+            -DCMAKE_BUILD_TYPE=Release -DMUDUO_BUILD_EXAMPLES=OFF
+          cmake --build "$RUNNER_TEMP/muduo/build" --target muduo_net --parallel 4
+
+      - name: Install pinned ONNX Runtime
+        run: bash scripts/fetch_onnxruntime.sh
+
+      - name: Configure and build
+        run: |
+          cmake -S . -B build/debug -DCMAKE_BUILD_TYPE=Debug -DMUDUO_ROOT="$RUNNER_TEMP/muduo"
+          cmake --build build/debug --parallel 4
+
+      - name: Prepare image fixtures
+        run: |
+          mkdir -p build/test-assets
+          cd build/test-assets
+          curl -fsSL --retry 3 https://media.githubusercontent.com/media/onnx/models/main/validated/vision/classification/mobilenet/model/mobilenetv2-7.onnx -o mobilenetv2-7.onnx
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/onnx/models/main/validated/vision/classification/synset.txt -o synset.txt
+          curl -fsSL --retry 3 https://raw.githubusercontent.com/pytorch/hub/master/images/dog.jpg -o dog.jpg
+          sha256sum --check <<'SUMS'
+          c1c513582d56afceff8516c73804e484c81c6a830712ab6d682253f4a3cd042f  mobilenetv2-7.onnx
+          acf75ef0abe89694b19056e0796401068b459c457baa30335f240c7692857355  synset.txt
+          f3f87bb8ab3c26c7ecfd3ac60421d7f32b0503d1d6c5baf8bac42ed93d86351a  dog.jpg
+          SUMS
+
+      - name: Run full CTest suite
+        run: |
+          set -o pipefail
+          export STUDY_TEST_ASSET_DIR="$PWD/build/test-assets"
+          python3 tests/integration/mysql_fixture.py build/debug --no-tests=error | tee build/ctest.log
+          if grep -Fq '***Skipped' build/ctest.log; then
+            exit 1
+          fi

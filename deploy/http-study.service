@@ -1,0 +1,23 @@
+[Unit]
+Description=C++ Study Assistant
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=study
+Group=study
+WorkingDirectory=/opt/http-study
+EnvironmentFile=/etc/http-study/study.env
+Environment=HTTP_WEB_ROOT=/opt/http-study/share/http-study/web
+ExecStart=/opt/http-study/bin/tcp_server
+Restart=on-failure
+RestartSec=3s
+TimeoutStopSec=120s
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

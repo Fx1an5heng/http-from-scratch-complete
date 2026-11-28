@@ -1,0 +1,8 @@
+CREATE TABLE IF NOT EXISTS ai_study.chat_outbox_quarantine
+(
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    queue_name VARCHAR(255) NOT NULL,
+    payload_bytes BIGINT UNSIGNED NOT NULL,
+    reason VARCHAR(40) NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE = InnoDB;

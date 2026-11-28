@@ -1,0 +1,26 @@
+{
+	admin off
+	auto_https disable_redirects
+}
+
+{$STUDY_SITE:localhost} {
+	bind {$STUDY_BIND:0.0.0.0}
+	{$STUDY_TLS_DIRECTIVE:}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+	}
+
+	@internal path /metrics /readyz /demo/* /db/*
+	respond @internal 404
+
+	reverse_proxy {$STUDY_UPSTREAM:127.0.0.1:8080} {
+		header_up X-Real-IP {remote_host}
+		transport http {
+			versions 1.1
+			response_header_timeout 75s
+		}
+	}
+}
