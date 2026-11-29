@@ -2,15 +2,7 @@
 
 项目用 C++17、Muduo 和 MySQL 构建，支持多轮聊天、SSE、DeepSeek 与百炼、托管知识库、天气与时间工具、图片分类和语音合成。Redis 负责 Session 与限流，RabbitMQ 消费端异步搬迁已提交的 Outbox 事件。
 
-[工程状态](PROJECT_STATUS.md) · [模块计划](PROJECT_PLAN.md) · [架构](ARCHITECTURE.md) · [Carl 参考审计](docs/reference/cppaiservice-v2/alignment.md#独立交付副本的参考核对) · [测试与部署](#跑完整测试)
-
-## 工作区
-
-日常开发在 WSL 的 `Ubuntu` 实例（26.04），项目位于 Linux ext4，和原项目同级。Ubuntu 24.04 是目标构建环境，完整测试在单独的 `Ubuntu-24.04` 实例完成。构建产物按发行版生成。
-
-~~~powershell
-wsl -d Ubuntu --cd /home/lenovo/projects_ai/http-from-scratch-complete
-~~~
+[架构设计](docs/architecture.md) · [接口契约](docs/api.md) · [前端说明](frontend/README.md) · [测试与部署](#跑完整测试)
 
 ## 构建
 
@@ -46,7 +38,7 @@ python3 scripts/demo.py --build build/debug --port 8080
 
 ### 接入真实 DeepSeek
 
-在 WSL 的项目根目录执行，输入时终端隐藏 Key。
+在项目根目录执行，输入时终端隐藏 Key。
 
 ~~~bash
 read -rsp 'DeepSeek API Key: ' AI_DEEPSEEK_API_KEY; printf '\n'

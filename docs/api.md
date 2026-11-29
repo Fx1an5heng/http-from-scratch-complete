@@ -1,4 +1,4 @@
-# 前后端接口契约（API_CONTRACT.md）
+# HTTP / SSE 接口契约
 
 本文档严格依据 C++ 后端真实源码核对编写（`src/app/AccountRoutes.cpp`、`src/app/ChatRoutes.cpp`、`src/app/MediaRoutes.cpp`、`src/app/ApiPolicy.cpp`、`src/app/OperationsRoutes.cpp`、`src/app/WebRoutes.cpp`、`src/http/HttpServer.cpp`），所有列出接口均已与前端 `RealApiClient` 完成真实对接。
 

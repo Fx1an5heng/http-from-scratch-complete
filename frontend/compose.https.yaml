@@ -1,4 +1,0 @@
-services:
-  app:
-    volumes:
-      - ./frontend/dist:/opt/http-study/share/http-study/web:ro

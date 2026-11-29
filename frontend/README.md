@@ -9,12 +9,12 @@
 
 ## 1. 环境要求与安装
 
-推荐 Node.js `>= 20`（当前 WSL 环境实测 Node `v22.22.1` + `corepack pnpm@9.15.4`）：
+推荐 Node.js `>= 20` 与 `pnpm@9`：
 
 ```bash
-cd ~/projects_ai/http-from-scratch-complete/frontend
+cd frontend
 
-# 使用项目锁定的 pnpm 9（WSL 若未单独安装 Linux npm，直接用 corepack 即可）
+# 使用项目锁定的 pnpm 9
 corepack pnpm install
 ```
 
@@ -84,20 +84,12 @@ Content-Security-Policy: default-src 'self'; img-src 'self' blob:; media-src 'se
 后端启动时只需将 `HTTP_WEB_ROOT` 指向本前端构建目录即可直接提供服务（无需修改任何 C++ 代码）：
 
 ```bash
-HTTP_WEB_ROOT="$HOME/projects_ai/http-from-scratch-complete/frontend/dist" ./build/debug/tcp_server
-```
-
-如果使用项目根目录的 Docker Compose（Caddy HTTPS 托管），也可以通过 `frontend/compose.https.yaml` 覆盖挂载 `frontend/dist`（不改动根目录 `compose.yaml`）：
-
-```bash
-docker compose -f compose.yaml -f frontend/compose.https.yaml up -d --no-deps --no-build --force-recreate --wait app caddy
+HTTP_WEB_ROOT="$PWD/frontend/dist" ./build/debug/tcp_server
 ```
 
 ---
 
-## 5. 文档索引
+## 5. 相关文档
 
-- [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)：色彩令牌、浅/深色模式、字体排版、组件与响应式规范
-- [API_CONTRACT.md](./API_CONTRACT.md)：C++ 真实接口清单、SSE 帧格式与拟议新增接口
-- [FRONTEND_ARCHITECTURE.md](./FRONTEND_ARCHITECTURE.md)：目录结构、分层数据流与 5 条完整教学调用链
-- [FRONTEND_STATUS.md](./FRONTEND_STATUS.md)：已完成项、Mock 项、待联调项与已知问题清单
+- [HTTP / SSE 接口契约](../docs/api.md)：C++ 真实接口清单、请求约束与 SSE 事件格式
+- [架构与运行边界](../docs/architecture.md)：整体线程模型、持久化与部署边界
