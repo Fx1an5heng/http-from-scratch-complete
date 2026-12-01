@@ -56,9 +56,13 @@ class ApiPolicy final : public middleware::Middleware
 
         // SSE sends its headers inside the handler, before middleware unwinds.
         corsHeaders(response, origin, false);
-        if (request.method() != HttpRequest::kPost && request.method() != HttpRequest::kPatch) { return true; }
+        if (request.method() != HttpRequest::kPost && request.method() != HttpRequest::kPatch)
+        {
+            return true;
+        }
         const auto type = request.getHeader("Content-Type");
-        if (field::lowerName(std::string(trim(std::string_view(type).substr(0, type.find(';'))))) != "application/json")
+        if (field::lowerName(std::string(trim(std::string_view(type).substr(0, type.find(';'))))) !=
+            "application/json")
         {
             reply(response, Status::k415UnsupportedMediaType, {{"error", "Send application/json"}});
             return false;
@@ -70,37 +74,40 @@ class ApiPolicy final : public middleware::Middleware
     {
         if (apiPath(request) && !response.eventStreamStarted())
         {
-            corsHeaders(response, request.getHeader("Origin"), request.method() == HttpRequest::kOptions);
+            corsHeaders(
+                response, request.getHeader("Origin"), request.method() == HttpRequest::kOptions);
         }
     }
 
   private:
     bool allowedOrigin(const std::string &origin) const
-    {
-        return std::find(origins_.begin(), origins_.end(), origin) != origins_.end();
-    }
+    { return std::find(origins_.begin(), origins_.end(), origin) != origins_.end(); }
 
     void corsHeaders(HttpResponse &response, const std::string &origin, bool preflight) const
     {
-        response.addHeader("Vary", preflight ? "Origin, Access-Control-Request-Method, Access-Control-Request-Headers" :
-            "Origin");
+        response.addHeader("Vary",
+            preflight ? "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+                      : "Origin");
         if (!allowedOrigin(origin)) { return; }
         response.addHeader("Access-Control-Allow-Origin", origin);
         response.addHeader("Access-Control-Allow-Credentials", "true");
         response.addHeader("Access-Control-Expose-Headers", "Retry-After, X-Request-ID");
     }
 
-    static void preflight(const HttpRequest &request, HttpResponse &response, const std::string &origin)
+    static void preflight(
+        const HttpRequest &request, HttpResponse &response, const std::string &origin)
     {
         const auto method = request.getHeader("Access-Control-Request-Method");
-        if (origin.empty() && method.empty() && !request.hasHeader("Access-Control-Request-Headers"))
+        if (origin.empty() && method.empty() &&
+            !request.hasHeader("Access-Control-Request-Headers"))
         {
             response.setStatusCode(Status::k204NoContent);
             response.addHeader("Allow", kMethods);
             return;
         }
         if (origin.empty() ||
-            (method != "GET" && method != "HEAD" && method != "POST" && method != "PATCH" && method != "DELETE") ||
+            (method != "GET" && method != "HEAD" && method != "POST" && method != "PATCH" &&
+                method != "DELETE") ||
             !allowedHeaders(request.getHeader("Access-Control-Request-Headers")))
         {
             reply(response, Status::k403Forbidden, {{"error", "CORS preflight rejected"}});
@@ -114,10 +121,8 @@ class ApiPolicy final : public middleware::Middleware
 
     const std::vector<std::string> origins_;
 };
-}
+} // namespace
 
 bool registerApiPolicy(HttpServer &server, std::vector<std::string> origins)
-{
-    return server.addMiddleware(std::make_shared<ApiPolicy>(std::move(origins)));
-}
-}
+{ return server.addMiddleware(std::make_shared<ApiPolicy>(std::move(origins))); }
+} // namespace http::app

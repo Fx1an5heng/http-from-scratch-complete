@@ -43,6 +43,7 @@ def listening(port):
         return False
 
 
+# 统一模拟多模型（DeepSeek/RAG/Tools）、天气地理编码与百度 TTS 接口
 @contextlib.contextmanager
 def mock_provider():
     observed = []
@@ -150,6 +151,7 @@ def mock_provider():
             worker.join()
 
 
+# 场景 1：多模型路由、旧 model_key 兼容、RAG 与工具调用（时间/天气）
 def model_options(executable):
     port = free_port()
     with mock_provider() as (base, observed):
@@ -161,6 +163,7 @@ def model_options(executable):
                "AI_TOOL_TIMEOUT_MS": "250"}
         with run_server(executable, port, env):
             user = login(port, register(port))
+            # 1. 验证多模型目录、非法 model_key 兜底与实际切换回库
             assert set(user.request("GET", "/api/models")["model_options"]) == {"bailian", "deepseek", "rag", "tools"}
             created = user.request("POST", "/api/conversations",
                                    {"title": "Models", "question": "first", "model": "deepseek"}, expected=201)
@@ -173,6 +176,7 @@ def model_options(executable):
             assert user.request("POST", path + "/reply", {}, response_headers=headers)["answer"] == "DeepSeek answer"
             assert observed[-1][0] == "/deepseek" and observed[-1][2] == headers["x-request-id"]
             assert mysql(f"SELECT model_key FROM ai_study.conversations WHERE conversation_id = '{ident}'") == "deepseek"
+            # 2. 验证 RAG 检索问答、时间/天气工具调用及超时/异常状态码
             assert user.request("POST", path + "/reply", {"question": "knowledge", "model": "rag"})["answer"] == "RAG answer\n来源：TCP guide"
             assert user.request("POST", path + "/reply", {"question": "weather", "model": "tools"})["answer"] == "Answer from tool-fixture"
             assert user.request("POST", path + "/reply", {"question": "time"})["answer"] == "Answer from tool-fixture"
@@ -185,6 +189,7 @@ def model_options(executable):
             assert user.request("POST", path + "/reply", {"question": "plain"})["answer"] == "Answer from tool-fixture"
             assert user.request("POST", path + "/reply", {"question": "off-topic", "model": "rag"})["answer"] == "No matching document"
 
+            # 3. 验证 DeepSeek SSE 流式输出（过滤 reasoning_content）与持久化
             with contextlib.closing(http.client.HTTPConnection("127.0.0.1", port, timeout=5)) as conn:
                 conn.request("POST", path + "/stream", json.dumps({"question": "stream", "model": "deepseek"}),
                              headers={"Accept": "text/event-stream", "Content-Type": "application/json",
@@ -200,6 +205,7 @@ def model_options(executable):
             assert history["model"] == "deepseek" and history["messages"][-1]["content"] == "DeepSeek answer"
 
 
+# 场景 2：图像分类（ONNX）前置尺寸校验与百度 TTS 异步任务轮询
 def media(executable):
     asset_root = os.environ.get("STUDY_TEST_ASSET_DIR")
     if not asset_root:
@@ -214,15 +220,17 @@ def media(executable):
                "TTS_QUERY_URL": base + "/query", "TTS_TIMEOUT_MS": "250"}
         with run_server(executable, port, env):
             user = login(port, register(port))
+            # 1. 验证静态资源、非法格式拦截与 ONNX 图像分类
             assert user.request("GET", "/api/media") == {"image": True, "speech": True}
             user.request("POST", "/api/classify", {"base64": "eHh4eA=="}, expected=400)
-            # Reject oversized dimensions before OpenCV attempts to decode.
+            # 在 OpenCV 解码前先拒绝超限尺寸的图片头
             header = b"\x89PNG\r\n\x1a\n" + struct.pack("!I4sII", 13, b"IHDR", 5000, 4000)
             user.request("POST", "/api/classify", {"base64": base64.b64encode(header).decode()}, expected=400)
             user.request("POST", "/api/classify", {"base64": "a" * 1_000_004}, expected=400)
             data = base64.b64encode((assets / "dog.jpg").read_bytes()).decode()
             result = user.request("POST", "/api/classify", {"base64": data})
             assert "Samoyed" in result["label"] and 0.0 < result["confidence"] <= 1.0, result
+            # 2. 验证百度 TTS 异步任务创建、越权 404 隔离、结果轮询、Token 过期刷新与超时/失败状态
             started = user.request("POST", "/api/tts", {"text": "你好"}, expected=202)
             path = "/api/tts/" + started["task_id"]
             assert user.request("GET", path) == {"status": "pending"}
@@ -237,6 +245,7 @@ def media(executable):
             assert user.request("GET", "/api/tts/" + failed["task_id"]) == {"status": "failed"}
 
 
+# 场景 3：双实例共享 Redis Session、连接复用、限流 Retry-After、过期及 Redis 断连降级 503
 def redis(executable):
     redis_server = shutil.which("redis-server")
     redis_cli = shutil.which("redis-cli")
@@ -257,6 +266,7 @@ def redis(executable):
                        "REDIS_AUTH_LIMIT": "2", "REDIS_RATE_WINDOW_SECONDS": "10",
                        "HTTP_SESSION_TTL_SECONDS": "60"}
                 with run_server(executable, first_port, env), run_server(executable, second_port, env):
+                    # 1. 双实例跨节点共享 Redis Session，并验证登录限流返回 429 与 Retry-After
                     account = register(first_port)
                     user = login(first_port, account)
                     other = Client(second_port)
@@ -274,10 +284,10 @@ def redis(executable):
                     before = connections_received()
                     for _ in range(12):
                         assert other.request("GET", "/api/me")["username"] == account["username"]
-                    # Only redis-cli itself should need another Redis connection.
+                    # 仅 redis-cli 自己需要新建一条连接，服务端应复用连接池
                     assert connections_received() - before == 1
 
-                    # Observe Redis's own clock and shorten the TTL of this disposable key.
+                    # 按 Redis 服务端时钟缩短临时 Key 的 TTL，再请求验证续期生效
                     session_key = "study-fixture:session:" + original_cookie.partition("=")[2]
                     assert redis_command("PEXPIRE", session_key, "30000") == "1"
                     assert 0 < int(redis_command("PTTL", session_key)) <= 30000
@@ -289,13 +299,14 @@ def redis(executable):
                     other.cookie = original_cookie
                     other.request("GET", "/api/me", expected=401)
 
-                    # Clear only this isolated fixture's rate bucket so the expiry check is independent.
+                    # 仅清理当前隔离测试的限流桶，使后续过期检查相互独立
                     redis_command("DEL", "study-fixture:rate:auth:127.0.0.1")
                     user = login(first_port, account)
                     session_key = "study-fixture:session:" + user.cookie.partition("=")[2]
                     assert redis_command("PEXPIRE", session_key, "1") == "1"
                     until(lambda: redis_command("PTTL", session_key) == "-2")
                     user.request("GET", "/api/me", expected=401)
+                    # 关闭 Redis 后，依赖会话的业务接口降级返回 503，进程存活探针 /healthz 仍返回 200
                     store.terminate()
                     store.wait(5)
                     user.request("GET", "/api/me", expected=503)
@@ -365,6 +376,7 @@ def broker(script, port):
     work.cleanup()
 
 
+# 场景 4：RabbitMQ Outbox 暂存、消费失败保留重试、重复消费幂等与畸形消息隔离
 def mq(executable):
     candidates = sorted(pathlib.Path("/usr/lib/rabbitmq/lib").glob("rabbitmq_server-*/sbin/rabbitmq-server"))
     if not candidates or not shutil.which("mysql"):
@@ -375,6 +387,7 @@ def mq(executable):
     with mock_provider() as (base, _):
         env.update(AI_URL=base + "/bailian", AI_MODEL="fixture")
         with run_server(executable, port, env):
+            # 1. MQ 未启动时，问答数据先原子写入 chat_outbox 积压待投递，chat_messages 暂为空
             account = register(port)
             user = login(port, account)
             created = user.request("POST", "/api/conversations", {"title": "Recover", "question": "msg"}, expected=201)
@@ -389,8 +402,7 @@ def mq(executable):
             assert b"study_mq_outbox_backlog 2" in user.request("GET", "/metrics")
             first_event = mysql("SELECT MIN(event_id) FROM ai_study.chat_outbox" + where)
 
-        # Temporarily force the consumer's first INSERT to fail using a
-        # conflicting key in the disposable DB. The outbox row must survive.
+        # 预先往目标表插一条冲突主键，故意让消费者首次 INSERT 失败，验证 Outbox 记录不会被误删
         mysql("INSERT INTO ai_study.chat_messages (conversation_id, seq_no, role, content) "
               "SELECT conversation_id, seq_no, role, content FROM ai_study.chat_outbox"
               + where + " AND seq_no = 1")
@@ -403,8 +415,7 @@ def mq(executable):
                 until(lambda: mysql("SELECT COUNT(*) FROM ai_study.chat_outbox" + where) == "0")
                 assert mysql("SELECT COUNT(*) FROM ai_study.chat_messages" + where) == "2"
 
-                # Consume an already committed event again, then a malformed
-                # event. Prefetch=1 means the duplicate was handled first.
+                # 先投递一条已落库的重复事件（验证幂等），再投递非法格式事件；prefetch=1 保证按顺序处理
                 publish(first_event)
                 publish("invalid")
                 until(lambda: b"study_mq_quarantined_total 1" in user.request("GET", "/metrics"))

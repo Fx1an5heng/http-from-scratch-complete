@@ -40,7 +40,8 @@ class Router
         HttpRequest::Method method, const std::string &pattern, const HandlerPtr &handler);
 
   private:
-    bool routeForMethod(HttpRequest &request, HttpResponse *response, HttpRequest::Method method) const;
+    bool routeForMethod(
+        HttpRequest &request, HttpResponse *response, HttpRequest::Method method) const;
 
     struct RouteKey
     {

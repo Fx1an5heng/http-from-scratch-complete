@@ -1,7 +1,13 @@
 #pragma once
 
-namespace http { class HttpServer; }
-namespace http::db { class DbConnectionPool; }
+namespace http
+{
+class HttpServer;
+}
+namespace http::db
+{
+class DbConnectionPool;
+}
 
 namespace http::app
 {

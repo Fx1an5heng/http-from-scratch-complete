@@ -5,7 +5,8 @@
 namespace http::db
 {
 
-DbConnectionPool::DbConnectionPool(const DbPoolConfig &config) : state_(std::make_shared<State>(config))
+DbConnectionPool::DbConnectionPool(const DbPoolConfig &config)
+    : state_(std::make_shared<State>(config))
 {
     if (config.capacity == 0)
     {

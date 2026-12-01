@@ -29,5 +29,6 @@ class ToolRegistry
     std::map<std::string, Tool> tools_;
 };
 
-ToolRegistry makeStudyTools(bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding);
-}
+ToolRegistry makeStudyTools(
+    bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding);
+} // namespace http::ai

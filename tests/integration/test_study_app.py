@@ -49,6 +49,7 @@ class Client:
             conn.close()
 
 
+# 启动被测服务端并轮询 /healthz，退出时校验进程返回码为 0
 @contextlib.contextmanager
 def run_server(executable, port, env_updates=None, ready=None):
     env = dict(os.environ, HTTP_PORT=str(port), HTTP_ORIGIN=f"http://127.0.0.1:{port}",
@@ -105,11 +106,13 @@ def main():
     second = {"username": f"bob_{nonce}", "password": secrets.token_hex(12)}
     allowed = "https://office.example:8443"
     with run_server(executable, port, {"HTTP_CORS_ORIGINS": allowed}):
+        # 1. 静态首页与 CSP / Cache-Control 安全响应头校验
         page_headers = {}
         page = Client(port).request("GET", "/", response_headers=page_headers)
         assert (b'id="root"' in page or b'id="image-preview"' in page) and b"/app.js" in page
         assert "img-src 'self' blob:" in page_headers["content-security-policy"]
         assert page_headers["cache-control"] == "no-cache"
+        # 2. CORS 预检放行与非法 Origin / Method / Header 拦截
         preflight = {"Origin": allowed, "Access-Control-Request-Method": "POST",
                      "Access-Control-Request-Headers": "Accept, Content-Type"}
         headers = {}
@@ -128,6 +131,7 @@ def main():
                     dict(preflight, **{"Access-Control-Request-Headers": "X-Unsupported"})):
             Client(port).request("OPTIONS", "/api/login", expected=403, extra_headers=bad)
 
+        # 3. 注册登录、Cookie 重复校验、重新登录轮换 Session 以及越权 404 隔离
         cors_user = Client(port)
         cors_user.request("POST", "/api/register", first, expected=201, extra_headers={"Origin": allowed})
         headers = {}
@@ -183,6 +187,7 @@ def main():
         client.cookie = old_cookie
         client.request("GET", path, expected=401)
 
+    # 4. 邀请码注册校验及服务重启后的 MySQL 数据持久化
     with run_server(executable, port, {"REGISTER_INVITE_CODE": "study-invite-2026"}):
         assert Client(port).request("GET", "/api/auth-config") == {"invite_required": True}
         guest = {"username": f"carol_{nonce}", "password": secrets.token_hex(12)}

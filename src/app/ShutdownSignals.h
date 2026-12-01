@@ -7,7 +7,10 @@
 #include <optional>
 #include <signal.h>
 
-namespace http { class HttpServer; }
+namespace http
+{
+class HttpServer;
+}
 
 namespace http::app
 {
@@ -34,4 +37,4 @@ class ShutdownSignals
     std::optional<std::chrono::steady_clock::time_point> flushDeadline_;
     bool closingConnections_ = false;
 };
-}
+} // namespace http::app

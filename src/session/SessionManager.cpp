@@ -13,8 +13,8 @@
 namespace http::session
 {
 
-SessionManager::SessionManager(std::unique_ptr<SessionStorage> storage, std::chrono::seconds ttl,
-    bool secureCookie)
+SessionManager::SessionManager(
+    std::unique_ptr<SessionStorage> storage, std::chrono::seconds ttl, bool secureCookie)
     : storage_(std::move(storage)), ttl_(ttl), secureCookie_(secureCookie)
 {
     if (!storage_) { throw std::invalid_argument("SessionManager requires storage"); }
@@ -131,16 +131,18 @@ void SessionManager::clearSessionCookie(HttpResponse &response) const
     response.addHeader("Set-Cookie", cookie);
 }
 
-std::shared_ptr<Session> SessionManager::createSession(
-    const HttpRequest &request, HttpResponse &response,
-    const std::unordered_map<std::string, std::string> &values)
+std::shared_ptr<Session> SessionManager::createSession(const HttpRequest &request,
+    HttpResponse &response, const std::unordered_map<std::string, std::string> &values)
 {
     const std::string oldId = getSessionIdFromCookie(request);
 
     const std::string newId = generateSessionId();
 
     auto session = std::make_shared<Session>(newId, ttl_);
-    for (const auto &[key, value] : values) { session->setValue(key, value); }
+    for (const auto &[key, value] : values)
+    {
+        session->setValue(key, value);
+    }
 
     if (!oldId.empty() && oldId != newId) { storage_->remove(oldId); }
     storage_->save(session);

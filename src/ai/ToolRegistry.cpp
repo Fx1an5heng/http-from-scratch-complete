@@ -42,8 +42,8 @@ std::pair<double, double> coordinates(const Json &point)
 {
     const auto latitude = point.find("latitude");
     const auto longitude = point.find("longitude");
-    if (latitude == point.end() || longitude == point.end() ||
-        !latitude->is_number() || !longitude->is_number())
+    if (latitude == point.end() || longitude == point.end() || !latitude->is_number() ||
+        !longitude->is_number())
     {
         throw invalidTool();
     }
@@ -66,13 +66,18 @@ Json findCity(const HttpOptions &geocoding, const Json &city, const ModelCall &c
 {
     if (!city.is_string() || geocoding.url.empty()) { throw invalidTool(); }
     const auto &name = city.get_ref<const std::string &>();
-    if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos) { throw invalidTool(); }
+    if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos)
+    {
+        throw invalidTool();
+    }
     std::unique_ptr<char, decltype(&curl_free)> encoded(
         curl_easy_escape(nullptr, name.data(), static_cast<int>(name.size())), curl_free);
     if (!encoded) { throw std::bad_alloc(); }
-    const auto data = getJson(withQuery(geocoding, std::string("name=") + encoded.get() + "&count=1&language=zh"), call);
+    const auto data = getJson(
+        withQuery(geocoding, std::string("name=") + encoded.get() + "&count=1&language=zh"), call);
     const auto results = data.find("results");
-    if (results == data.end() || !results->is_array() || results->empty() || !results->front().is_object())
+    if (results == data.end() || !results->is_array() || results->empty() ||
+        !results->front().is_object())
     {
         throw ApiError(Status::k502BadGateway, "Weather city was not found");
     }
@@ -84,7 +89,8 @@ Json wttrWeather(const std::string &cityName, long timeoutMs, const ModelCall &c
     std::unique_ptr<char, decltype(&curl_free)> encoded(
         curl_easy_escape(nullptr, cityName.data(), static_cast<int>(cityName.size())), curl_free);
     if (!encoded) { throw std::bad_alloc(); }
-    const HttpOptions options{"https://wttr.in/" + std::string(encoded.get()) + "?format=j1", "", timeoutMs};
+    const HttpOptions options{
+        "https://wttr.in/" + std::string(encoded.get()) + "?format=j1", "", timeoutMs};
     const auto data = getJson(options, call);
     const auto conditions = data.find("current_condition");
     if (conditions == data.end() || !conditions->is_array() || conditions->empty() ||
@@ -94,7 +100,8 @@ Json wttrWeather(const std::string &cityName, long timeoutMs, const ModelCall &c
     }
     const auto &cc = conditions->front();
     Json weatherObj = Json::object();
-    for (const char *key : {"temp_C", "FeelsLikeC", "humidity", "windspeedKmph", "observation_time"})
+    for (const char *key :
+        {"temp_C", "FeelsLikeC", "humidity", "windspeedKmph", "observation_time"})
     {
         const auto it = cc.find(key);
         if (it != cc.end() && it->is_string()) { weatherObj[key] = *it; }
@@ -109,22 +116,24 @@ Json wttrWeather(const std::string &cityName, long timeoutMs, const ModelCall &c
         {"city", cityName},
         {"source", "wttr.in"},
         {"weather", std::move(weatherObj)},
-        {"units", {{"temp_C", "°C"}, {"FeelsLikeC", "°C"}, {"windspeedKmph", "km/h"}, {"humidity", "%"}}},
+        {"units",
+            {{"temp_C", "°C"}, {"FeelsLikeC", "°C"}, {"windspeedKmph", "km/h"}, {"humidity", "%"}}},
     };
 }
 
-Json weather(const HttpOptions &forecast, const HttpOptions &geocoding, const Json &args, const ModelCall &call)
+Json weather(const HttpOptions &forecast, const HttpOptions &geocoding, const Json &args,
+    const ModelCall &call)
 {
     const auto city = args.find("city");
-    const bool allowWttrFallback =
-        city != args.end() && city->is_string() &&
-        forecast.url.compare(0, 27, "https://api.open-meteo.com/") == 0;
+    const bool allowWttrFallback = city != args.end() && city->is_string() &&
+                                   forecast.url.compare(0, 27, "https://api.open-meteo.com/") == 0;
     try
     {
         const auto point = city == args.end() ? args : findCity(geocoding, *city, call);
         const auto [lat, lon] = coordinates(point);
-        auto options = withQuery(forecast, "latitude=" + std::to_string(lat) + "&longitude=" +
-            std::to_string(lon) + "&current=temperature_2m,wind_speed_10m,weather_code");
+        auto options = withQuery(
+            forecast, "latitude=" + std::to_string(lat) + "&longitude=" + std::to_string(lon) +
+                          "&current=temperature_2m,wind_speed_10m,weather_code");
         if (allowWttrFallback) { options.timeoutMs = std::min(options.timeoutMs, 2500L); }
         const auto result = getJson(options, call);
         const auto current = result.find("current");
@@ -145,11 +154,14 @@ Json weather(const HttpOptions &forecast, const HttpOptions &geocoding, const Js
     {
         if (!allowWttrFallback || call.isCancelled()) { throw; }
         const auto &name = city->get_ref<const std::string &>();
-        if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos) { throw invalidTool(); }
+        if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos)
+        {
+            throw invalidTool();
+        }
         return wttrWeather(name, forecast.timeoutMs, call);
     }
 }
-}
+} // namespace
 
 void ToolRegistry::add(std::string name, std::string arguments, Handler handler)
 {
@@ -162,10 +174,14 @@ void ToolRegistry::add(std::string name, std::string arguments, Handler handler)
 
 std::string ToolRegistry::prompt() const
 {
-    std::string message = "只返回 JSON 对象，选择工具。无工具用 {\"tool\":\"none\"}。"
+    std::string message =
+        "只返回 JSON 对象，选择工具。无工具用 {\"tool\":\"none\"}。"
         "需要工具时返回 {\"tool\":\"工具名称\",\"args\":{...}}。"
         "当用户询问实时天气或当前时间时，必须调用对应工具，不要直接拒绝或编造数据。";
-    for (const auto &[name, tool] : tools_) { message += "\n" + name + "：" + tool.arguments; }
+    for (const auto &[name, tool] : tools_)
+    {
+        message += "\n" + name + "：" + tool.arguments;
+    }
     return message;
 }
 
@@ -181,19 +197,25 @@ Json ToolRegistry::execute(const Json &choice, const ModelCall &call) const
     return tool->second.handler(*args, call);
 }
 
-ToolRegistry makeStudyTools(bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding)
+ToolRegistry makeStudyTools(
+    bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding)
 {
     ToolRegistry tools;
-    if (timeEnabled) { tools.add("get_time", "整数 utc_offset_minutes，取值 -720 到 840。", localTime); }
+    if (timeEnabled)
+    {
+        tools.add("get_time", "整数 utc_offset_minutes，取值 -720 到 840。", localTime);
+    }
     if (!forecast.url.empty())
     {
         validateHttpOptions(forecast);
         if (!geocoding.url.empty()) { validateHttpOptions(geocoding); }
-        const auto args = geocoding.url.empty() ? "数字 latitude 和 longitude。" :
-            "优先用字符串 city，必要时可用数字 latitude 和 longitude。";
-        tools.add("get_weather", args, [forecast, geocoding](const Json &arguments, const ModelCall &call)
+        const auto args = geocoding.url.empty()
+                              ? "数字 latitude 和 longitude。"
+                              : "优先用字符串 city，必要时可用数字 latitude 和 longitude。";
+        tools.add("get_weather", args,
+            [forecast, geocoding](const Json &arguments, const ModelCall &call)
             { return weather(forecast, geocoding, arguments, call); });
     }
     return tools;
 }
-}
+} // namespace http::ai

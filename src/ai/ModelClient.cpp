@@ -45,18 +45,27 @@ std::size_t collect(char *data, std::size_t width, std::size_t count, void *targ
         if (output.sink) { return output.sink({data, bytes}) ? bytes : 0; }
         output.data.append(data, bytes);
     }
-    catch (...) { return 0; }
+    catch (...)
+    {
+        return 0;
+    }
     return bytes;
 }
 
 int checkCancellation(void *target, curl_off_t, curl_off_t, curl_off_t, curl_off_t) noexcept
 {
-    try { return static_cast<const ModelCall *>(target)->isCancelled() ? 1 : 0; }
-    catch (...) { return 1; }
+    try
+    {
+        return static_cast<const ModelCall *>(target)->isCancelled() ? 1 : 0;
+    }
+    catch (...)
+    {
+        return 1;
+    }
 }
 
-void addHeader(std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> &headers,
-    const std::string &header)
+void addHeader(
+    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> &headers, const std::string &header)
 {
     auto *next = curl_slist_append(headers.get(), header.c_str());
     if (!next) { throw std::bad_alloc(); }
@@ -65,9 +74,7 @@ void addHeader(std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> &head
 }
 
 bool loopback(std::string_view host)
-{
-    return host == "127.0.0.1" || host == "localhost" || host == "[::1]";
-}
+{ return host == "127.0.0.1" || host == "localhost" || host == "[::1]"; }
 
 bool isLocalUrl(const std::string &address)
 {
@@ -96,11 +103,14 @@ bool isLocalUrl(const std::string &address)
     }
     return local;
 }
-}
+} // namespace
 
 CurlRuntime::CurlRuntime()
 {
-    if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK) { throw std::runtime_error("libcurl initialization failed"); }
+    if (curl_global_init(CURL_GLOBAL_DEFAULT) != CURLE_OK)
+    {
+        throw std::runtime_error("libcurl initialization failed");
+    }
 }
 
 CurlRuntime::~CurlRuntime() { curl_global_cleanup(); }
@@ -122,22 +132,29 @@ static std::string request(const HttpOptions &options, const Json *body,
     std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
     if (!curl) { throw std::runtime_error("libcurl request setup failed"); }
     const auto payload = body ? body->dump() : std::string{};
-    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(nullptr, curl_slist_free_all);
+    std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(
+        nullptr, curl_slist_free_all);
     addHeader(headers, "Content-Type: application/json");
     addHeader(headers, sink ? "Accept: text/event-stream" : "Accept: application/json");
-    if (!options.bearerToken.empty()) { addHeader(headers, "Authorization: Bearer " + options.bearerToken); }
+    if (!options.bearerToken.empty())
+    {
+        addHeader(headers, "Authorization: Bearer " + options.bearerToken);
+    }
 
-    if (!call.requestId.empty()) { addHeader(headers, "X-Request-ID: " + std::string(call.requestId)); }
+    if (!call.requestId.empty())
+    {
+        addHeader(headers, "X-Request-ID: " + std::string(call.requestId));
+    }
 
     const auto limit = sink ? kStreamResponseLimit : kJsonResponseLimit;
     WireOutput output{{}, limit, 0, false, std::move(sink)};
     const auto option = [&curl](CURLoption key, auto value)
+    {
+        if (curl_easy_setopt(curl.get(), key, value) != CURLE_OK)
         {
-            if (curl_easy_setopt(curl.get(), key, value) != CURLE_OK)
-            {
-                throw std::runtime_error("libcurl request configuration failed");
-            }
-        };
+            throw std::runtime_error("libcurl request configuration failed");
+        }
+    };
     option(CURLOPT_URL, options.url.c_str());
     option(CURLOPT_PROTOCOLS_STR, "https,http");
     option(CURLOPT_FOLLOWLOCATION, 0L);
@@ -150,7 +167,8 @@ static std::string request(const HttpOptions &options, const Json *body,
     option(CURLOPT_CONNECTTIMEOUT_MS, std::min(2000L, options.timeoutMs));
     if (output.sink)
     {
-        // Streaming responses use an idle low-speed timeout plus a generous overall ceiling so long answers finish cleanly.
+        // Streaming responses use an idle low-speed timeout plus a generous overall ceiling so long
+        // answers finish cleanly.
         option(CURLOPT_LOW_SPEED_LIMIT, 1L);
         option(CURLOPT_LOW_SPEED_TIME, std::max(10L, options.timeoutMs / 1000L));
         option(CURLOPT_TIMEOUT_MS, std::max(options.timeoutMs, 120000L));
@@ -173,7 +191,8 @@ static std::string request(const HttpOptions &options, const Json *body,
     const auto started = std::chrono::steady_clock::now();
     auto result = curl_easy_perform(curl.get());
     // Retry only failures that occurred before the HTTP request could be sent.
-    if (!call.isCancelled() && (result == CURLE_COULDNT_CONNECT || result == CURLE_COULDNT_RESOLVE_HOST))
+    if (!call.isCancelled() &&
+        (result == CURLE_COULDNT_CONNECT || result == CURLE_COULDNT_RESOLVE_HOST))
     {
         output.data.clear();
         output.received = 0;
@@ -187,8 +206,8 @@ static std::string request(const HttpOptions &options, const Json *body,
         const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now() - started);
         LOG_INFO << "AI upstream request_id=" << std::string(call.requestId) << " status=" << status
-            << " transport=" << static_cast<int>(result) << " bytes=" << output.received
-            << " elapsed_ms=" << elapsed.count();
+                 << " transport=" << static_cast<int>(result) << " bytes=" << output.received
+                 << " elapsed_ms=" << elapsed.count();
     }
     if (result == CURLE_ABORTED_BY_CALLBACK || call.isCancelled())
     {
@@ -198,10 +217,10 @@ static std::string request(const HttpOptions &options, const Json *body,
     {
         throw ApiError(Status::k504GatewayTimeout, "Upstream request timed out");
     }
-    if (statusResult != CURLE_OK ||
-        status < 200 || status >= 300)
+    if (statusResult != CURLE_OK || status < 200 || status >= 300)
     {
-        throw ApiError(status == 429 || status == 503 ? Status::k503ServiceUnavailable : Status::k502BadGateway,
+        throw ApiError(status == 429 || status == 503 ? Status::k503ServiceUnavailable
+                                                      : Status::k502BadGateway,
             "Upstream service declined the request");
     }
 
@@ -222,7 +241,8 @@ static Json parseObject(const std::string &raw)
 
 Json postJson(const HttpOptions &options, const Json &body, const ModelCall &call)
 { return parseObject(request(options, &body, {}, call)); }
-Json getJson(const HttpOptions &options, const ModelCall &call) { return parseObject(request(options, nullptr, {}, call)); }
+Json getJson(const HttpOptions &options, const ModelCall &call)
+{ return parseObject(request(options, nullptr, {}, call)); }
 
 static std::string checkedText(std::string result)
 {
@@ -278,7 +298,11 @@ class EventParser
   private:
     bool handleEvent()
     {
-        if (event_ == "[DONE]") { end_ = true; return true; }
+        if (event_ == "[DONE]")
+        {
+            end_ = true;
+            return true;
+        }
         const auto data = Json::parse(event_, nullptr, false);
         if (!data.is_object() || data.contains("error")) { return false; }
         const auto choices = data.find("choices");
@@ -293,7 +317,10 @@ class EventParser
         if (!piece->is_string()) { return false; }
         const auto &text = piece->get_ref<const std::string &>();
         if (text.empty()) { return true; }
-        if (text.find('\0') != std::string::npos || text.size() > 16384 - answer_.size()) { return false; }
+        if (text.find('\0') != std::string::npos || text.size() > 16384 - answer_.size())
+        {
+            return false;
+        }
         answer_ += text;
         return emit_(text);
     }
@@ -310,9 +337,11 @@ namespace
 void validateModel(const ModelSettings &settings, bool needsModel)
 {
     validateHttpOptions(settings.http);
-    if ((needsModel && settings.model.empty()) || settings.systemPrompt.empty() || settings.systemPrompt.size() > 4096)
+    if ((needsModel && settings.model.empty()) || settings.systemPrompt.empty() ||
+        settings.systemPrompt.size() > 4096)
     {
-        throw std::invalid_argument("AI_MODEL and a system prompt of at most 4096 bytes are required");
+        throw std::invalid_argument(
+            "AI_MODEL and a system prompt of at most 4096 bytes are required");
     }
 }
 
@@ -321,17 +350,14 @@ class ChatCompletionStrategy : public AIStrategy
   public:
     explicit ChatCompletionStrategy(ModelSettings settings, Json requestDefaults = Json::object())
         : settings_(std::move(settings)), requestDefaults_(std::move(requestDefaults))
-    {
-        validateModel(settings_, true);
-    }
+    { validateModel(settings_, true); }
 
     std::string chat(Json messages, const Emit &emit, const ModelCall &call) const override
-    {
-        return answer(std::move(messages), settings_.systemPrompt, emit, call);
-    }
+    { return answer(std::move(messages), settings_.systemPrompt, emit, call); }
 
   protected:
-    std::string answer(Json messages, std::string prompt, const Emit &emit, const ModelCall &call) const
+    std::string answer(
+        Json messages, std::string prompt, const Emit &emit, const ModelCall &call) const
     {
         messages.insert(messages.begin(), Json{{"role", "system"}, {"content", std::move(prompt)}});
         return completion(messages, emit, call);
@@ -348,8 +374,10 @@ class DeepSeekStrategy final : public ChatCompletionStrategy
 {
   public:
     explicit DeepSeekStrategy(ModelSettings settings)
-        : ChatCompletionStrategy(std::move(settings), {{"thinking", {{"type", "disabled"}}}, {"max_tokens", 2048}})
-    {}
+        : ChatCompletionStrategy(
+              std::move(settings), {{"thinking", {{"type", "disabled"}}}, {"max_tokens", 2048}})
+    {
+    }
 };
 
 class ToolStrategy final : public ChatCompletionStrategy
@@ -360,8 +388,10 @@ class ToolStrategy final : public ChatCompletionStrategy
     std::string chat(Json messages, const Emit &emit, const ModelCall &call) const override
     {
         auto prompt = settings_.systemPrompt;
-        const auto decision = completion(Json::array({
-            {{"role", "system"}, {"content", settings_.tools.prompt()}}, messages.back()}), {}, call);
+        const auto decision = completion(
+            Json::array(
+                {{{"role", "system"}, {"content", settings_.tools.prompt()}}, messages.back()}),
+            {}, call);
         const auto choice = Json::parse(decision, nullptr, false);
         // An ordinary text decision falls back to ordinary completion.
         if (!choice.is_discarded())
@@ -376,14 +406,16 @@ class ToolStrategy final : public ChatCompletionStrategy
 class RagStrategy final : public AIStrategy
 {
   public:
-    explicit RagStrategy(ModelSettings settings) : settings_(std::move(settings)) { validateModel(settings_, false); }
+    explicit RagStrategy(ModelSettings settings) : settings_(std::move(settings))
+    { validateModel(settings_, false); }
     std::string chat(Json messages, const Emit &emit, const ModelCall &call) const override;
 
   private:
     ModelSettings settings_;
 };
 
-std::string ChatCompletionStrategy::completion(const Json &messages, const Emit &emit, const ModelCall &call) const
+std::string ChatCompletionStrategy::completion(
+    const Json &messages, const Emit &emit, const ModelCall &call) const
 {
     Json body = requestDefaults_;
     body["model"] = settings_.model;
@@ -392,26 +424,40 @@ std::string ChatCompletionStrategy::completion(const Json &messages, const Emit 
     if (emit)
     {
         EventParser parser(emit);
-        request(settings_.http, &body, [&parser](std::string_view bytes) { return parser.push(bytes); }, call);
+        request(
+            settings_.http, &body, [&parser](std::string_view bytes) { return parser.push(bytes); },
+            call);
         return parser.take();
     }
     const auto data = parseObject(request(settings_.http, &body, {}, call));
-    try { return checkedText(data.at("choices").at(0).at("message").at("content").get<std::string>()); }
-    catch (const Json::exception &) { throw ApiError(Status::k502BadGateway, "Model returned no usable answer"); }
+    try
+    {
+        return checkedText(data.at("choices").at(0).at("message").at("content").get<std::string>());
+    }
+    catch (const Json::exception &)
+    {
+        throw ApiError(Status::k502BadGateway, "Model returned no usable answer");
+    }
 }
 
 std::string RagStrategy::chat(Json messages, const Emit &emit, const ModelCall &call) const
 {
     Json parameters = Json::object();
-    if (!settings_.model.empty()) { parameters["rag_options"] = {{"pipeline_ids", Json::array({settings_.model})}}; }
-    const auto prompt = settings_.systemPrompt + "\n以下 JSON 是对话记录。请回答最后一个用户问题并注明知识库来源。\n" + messages.dump();
+    if (!settings_.model.empty())
+    {
+        parameters["rag_options"] = {{"pipeline_ids", Json::array({settings_.model})}};
+    }
+    const auto prompt = settings_.systemPrompt +
+                        "\n以下 JSON 是对话记录。请回答最后一个用户问题并注明知识库来源。\n" +
+                        messages.dump();
     const Json body{{"input", {{"prompt", prompt}}}, {"parameters", std::move(parameters)}};
     const auto data = parseObject(request(settings_.http, &body, {}, call));
     try
     {
         const auto &output = data.at("output");
         auto text = checkedText(output.at("text").get<std::string>());
-        if (const auto refs = output.find("doc_references"); refs != output.end() && refs->is_array())
+        if (const auto refs = output.find("doc_references");
+            refs != output.end() && refs->is_array())
         {
             unsigned included = 0;
             for (const auto &item : *refs)
@@ -420,16 +466,25 @@ std::string RagStrategy::chat(Json messages, const Emit &emit, const ModelCall &
                 auto title = item.find("title");
                 if (title == item.end() || !title->is_string()) { continue; }
                 const auto name = title->get<std::string>();
-                if (name.empty() || name.size() > 512 || text.size() + name.size() + 32 > 16384) { continue; }
+                if (name.empty() || name.size() > 512 || text.size() + name.size() + 32 > 16384)
+                {
+                    continue;
+                }
                 text += "\n来源：" + name;
                 if (++included == 5) { break; }
             }
         }
         auto answer = checkedText(std::move(text));
-        if (emit && !emit(answer)) { throw ApiError(Status::k503ServiceUnavailable, "Stream was interrupted"); }
+        if (emit && !emit(answer))
+        {
+            throw ApiError(Status::k503ServiceUnavailable, "Stream was interrupted");
+        }
         return answer;
     }
-    catch (const Json::exception &) { throw ApiError(Status::k502BadGateway, "Knowledge base returned no usable answer"); }
+    catch (const Json::exception &)
+    {
+        throw ApiError(Status::k502BadGateway, "Knowledge base returned no usable answer");
+    }
 }
 
 } // namespace
@@ -442,23 +497,38 @@ void ModelFactory::registerStrategy(std::string key, Creator creator)
     }
 }
 
-std::unique_ptr<AIStrategy> ModelFactory::create(const std::string &key, ModelSettings settings) const
+std::unique_ptr<AIStrategy> ModelFactory::create(
+    const std::string &key, ModelSettings settings) const
 {
     const auto creator = creators_.find(key);
-    if (creator == creators_.end()) { throw std::invalid_argument("Unregistered AI strategy: " + key); }
+    if (creator == creators_.end())
+    {
+        throw std::invalid_argument("Unregistered AI strategy: " + key);
+    }
     return creator->second(std::move(settings));
 }
 
 ModelFactory makeModelFactory()
 {
     ModelFactory factory;
-    // Disable silent chain-of-thought on DashScope/Qwen3 compatible endpoints so SSE emits content tokens immediately.
-    factory.registerStrategy("bailian", [](auto settings)
-        { return std::make_unique<ChatCompletionStrategy>(std::move(settings), Json{{"enable_thinking", false}}); });
-    factory.registerStrategy("deepseek", [](auto settings) { return std::make_unique<DeepSeekStrategy>(std::move(settings)); });
-    factory.registerStrategy("rag", [](auto settings) { return std::make_unique<RagStrategy>(std::move(settings)); });
-    factory.registerStrategy("tools", [](auto settings)
-        { return std::make_unique<ToolStrategy>(std::move(settings), Json{{"enable_thinking", false}}); });
+    // Disable silent chain-of-thought on DashScope/Qwen3 compatible endpoints so SSE emits content
+    // tokens immediately.
+    factory.registerStrategy("bailian",
+        [](auto settings)
+        {
+            return std::make_unique<ChatCompletionStrategy>(
+                std::move(settings), Json{{"enable_thinking", false}});
+        });
+    factory.registerStrategy("deepseek",
+        [](auto settings) { return std::make_unique<DeepSeekStrategy>(std::move(settings)); });
+    factory.registerStrategy(
+        "rag", [](auto settings) { return std::make_unique<RagStrategy>(std::move(settings)); });
+    factory.registerStrategy("tools",
+        [](auto settings)
+        {
+            return std::make_unique<ToolStrategy>(
+                std::move(settings), Json{{"enable_thinking", false}});
+        });
     return factory;
 }
 
@@ -474,7 +544,10 @@ void ModelCatalog::add(std::string key, std::unique_ptr<AIStrategy> strategy)
 
 const AIStrategy &ModelCatalog::at(const std::string &key) const
 {
-    if (models_.empty()) { throw ApiError(Status::k503ServiceUnavailable, "No AI model is configured"); }
+    if (models_.empty())
+    {
+        throw ApiError(Status::k503ServiceUnavailable, "No AI model is configured");
+    }
     auto model = models_.find(key.empty() ? default_ : key);
     if (model == models_.end()) { throw ApiError(Status::k400BadRequest, "Unknown model option"); }
     return *model->second;
@@ -485,7 +558,10 @@ const std::string &ModelCatalog::defaultKey() const { return default_; }
 Json ModelCatalog::names() const
 {
     auto names = Json::array();
-    for (const auto &entry : models_) { names.push_back(entry.first); }
+    for (const auto &entry : models_)
+    {
+        names.push_back(entry.first);
+    }
     return names;
 }
-}
+} // namespace http::ai

@@ -7,8 +7,8 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <string_view>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace http::ai
@@ -28,8 +28,8 @@ struct ModelCall
 };
 
 nlohmann::json getJson(const HttpOptions &options, const ModelCall &call = {});
-nlohmann::json postJson(const HttpOptions &options, const nlohmann::json &body,
-    const ModelCall &call = {});
+nlohmann::json postJson(
+    const HttpOptions &options, const nlohmann::json &body, const ModelCall &call = {});
 void validateHttpOptions(const HttpOptions &options);
 
 class CurlRuntime
@@ -54,8 +54,8 @@ class AIStrategy
   public:
     using Emit = std::function<bool(std::string_view)>;
     virtual ~AIStrategy() = default;
-    virtual std::string chat(nlohmann::json messages, const Emit &emit = {},
-        const ModelCall &call = {}) const = 0;
+    virtual std::string chat(
+        nlohmann::json messages, const Emit &emit = {}, const ModelCall &call = {}) const = 0;
 };
 
 class ModelFactory
@@ -84,4 +84,4 @@ class ModelCatalog
     std::string default_;
     std::map<std::string, std::unique_ptr<AIStrategy>> models_;
 };
-}
+} // namespace http::ai

@@ -45,7 +45,8 @@ void HttpTcpListener::start(int ioThreads, std::size_t maxConnections,
     acceptLoop_->assertInLoopThread();
     if (ioThreads <= 0 || maxConnections == 0)
     {
-        throw std::invalid_argument("TCP listener requires at least one I/O thread and connection slot");
+        throw std::invalid_argument(
+            "TCP listener requires at least one I/O thread and connection slot");
     }
     if (ioPool_.started()) { throw std::logic_error("TCP listener already started"); }
     maxConnections_ = maxConnections;
@@ -70,16 +71,19 @@ void HttpTcpListener::accept(int fd, const muduo::net::InetAddress &peer)
     }
 
     auto *owner = ioPool_.getNextLoop();
-    auto conn = std::make_shared<muduo::net::TcpConnection>(owner, name_ + "#" + std::to_string(++nextId_),
-        fd, muduo::net::InetAddress(muduo::net::sockets::getLocalAddr(fd)), peer);
+    auto conn =
+        std::make_shared<muduo::net::TcpConnection>(owner, name_ + "#" + std::to_string(++nextId_),
+            fd, muduo::net::InetAddress(muduo::net::sockets::getLocalAddr(fd)), peer);
     conn->setConnectionCallback(onConnection_);
     conn->setMessageCallback(onMessage_);
     conn->setWriteCompleteCallback(onWriteComplete_);
     std::weak_ptr<Connections> registry = connections_;
-    conn->setCloseCallback([registry](const muduo::net::TcpConnectionPtr &closed)
+    conn->setCloseCallback(
+        [registry](const muduo::net::TcpConnectionPtr &closed)
         {
             // 先让 handleClose 返回，再在所属循环移除 Channel。
-            closed->getLoop()->queueInLoop([registry, closed]
+            closed->getLoop()->queueInLoop(
+                [registry, closed]
                 {
                     closed->connectDestroyed();
                     if (auto connections = registry.lock())
@@ -113,7 +117,10 @@ void HttpTcpListener::closeConnections()
     {
         std::lock_guard<std::mutex> lock(connections_->mutex);
         active.reserve(connections_->active.size());
-        for (const auto &entry : connections_->active) { active.push_back(entry.second); }
+        for (const auto &entry : connections_->active)
+        {
+            active.push_back(entry.second);
+        }
     }
     for (const auto &conn : active)
     {

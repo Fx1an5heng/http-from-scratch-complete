@@ -2,7 +2,10 @@
 
 #include <string>
 
-namespace http { class HttpServer; }
+namespace http
+{
+class HttpServer;
+}
 
 namespace http::app
 {

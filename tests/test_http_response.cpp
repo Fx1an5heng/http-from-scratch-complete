@@ -9,6 +9,7 @@ int main()
 {
     http::HttpResponse response;
 
+    // 1. 验证响应头大小写归一化（普通头覆盖，Set-Cookie 保留多条）和正文拼接
     response.setStatusCode(http::HttpResponse::k404NotFound);
 
     response.setBody("abc");
@@ -41,6 +42,7 @@ int main()
 
     assert(wire.find("\r\n\r\nabc") != std::string::npos);
 
+    // 2. 验证禁止手动覆盖的协议控制头及 CRLF 注入会被拒绝
     auto mustReject = [&](const std::string &key, const std::string &value)
     {
         bool rejected = false;

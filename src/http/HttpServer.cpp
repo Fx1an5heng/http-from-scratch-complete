@@ -1,9 +1,9 @@
 #include "http/HttpServer.h"
-#include "http/HttpContext.h"
-#include "http/HttpField.h"
 #include "HttpTcpListener.h"
 #include "SslConnection.h"
 #include "SslContext.h"
+#include "http/HttpContext.h"
+#include "http/HttpField.h"
 
 #include <muduo/base/Logging.h>
 #include <muduo/net/EventLoop.h>
@@ -35,7 +35,8 @@ void addTlsSecurityHeaders(HttpResponse &response)
     response.addHeader("Referrer-Policy", "same-origin");
 }
 
-void setInternalServerError(HttpResponse &response, const std::string &requestId = {}, bool tls = false)
+void setInternalServerError(
+    HttpResponse &response, const std::string &requestId = {}, bool tls = false)
 {
     if (response.eventStreamStarted())
     {
@@ -60,9 +61,9 @@ void setInternalServerError(HttpResponse &response, const std::string &requestId
 using Clock = std::chrono::steady_clock;
 
 constexpr auto kReceiveTimeout = std::chrono::seconds{10};
-constexpr auto kMaxPipelineBytes =
-    HttpContext::kMaxRequestLineBytes + HttpContext::kMaxHeaderBytes + HttpContext::kMaxBodyBytes +
-    HttpContext::kMaxChunkMetadataBytes;
+constexpr auto kMaxPipelineBytes = HttpContext::kMaxRequestLineBytes +
+                                   HttpContext::kMaxHeaderBytes + HttpContext::kMaxBodyBytes +
+                                   HttpContext::kMaxChunkMetadataBytes;
 
 bool reusable(const HttpRequest &request)
 {
@@ -157,7 +158,10 @@ bool HttpServer::hasPendingWrites() const
 void HttpServer::ensureConfigurable() const
 {
     loop_->assertInLoopThread();
-    if (started_ || stopping_.load()) { throw std::logic_error("HTTP server configuration is frozen"); }
+    if (started_ || stopping_.load())
+    {
+        throw std::logic_error("HTTP server configuration is frozen");
+    }
 }
 
 void HttpServer::setSslConfig(const SslConfig &config)
@@ -174,7 +178,10 @@ void HttpServer::onConnection(const muduo::net::TcpConnectionPtr &conn)
         ConnectionState state;
         if (sslContext_)
         {
-            try { state.tls = std::make_shared<SslConnection>(*sslContext_); }
+            try
+            {
+                state.tls = std::make_shared<SslConnection>(*sslContext_);
+            }
             catch (const std::exception &)
             {
                 LOG_WARN << "Unable to create TLS connection";
@@ -187,7 +194,10 @@ void HttpServer::onConnection(const muduo::net::TcpConnectionPtr &conn)
         if (stopping_.load())
         {
             if (sslContext_) { conn->forceClose(); }
-            else { sendRequestError(conn, HttpResponse::k503ServiceUnavailable, "Service Unavailable"); }
+            else
+            {
+                sendRequestError(conn, HttpResponse::k503ServiceUnavailable, "Service Unavailable");
+            }
             return;
         }
         armReceiveTimer(conn);
@@ -210,11 +220,14 @@ void HttpServer::updatePendingWrite(const muduo::net::TcpConnectionPtr &conn)
 
     // 延迟关闭阶段仍可能有未写完的正文。连接回调负责在真正关闭时清计数。
     const bool pending = conn->outputBuffer()->readableBytes() != 0 &&
-        !state->disconnected->load(std::memory_order_relaxed);
+                         !state->disconnected->load(std::memory_order_relaxed);
     if (pending == state->pendingWrite) { return; }
     state->pendingWrite = pending;
     if (pending) { ++connectionsWithPendingWrites_; }
-    else { --connectionsWithPendingWrites_; }
+    else
+    {
+        --connectionsWithPendingWrites_;
+    }
 }
 
 void HttpServer::queueForConnection(
@@ -223,7 +236,8 @@ void HttpServer::queueForConnection(
     ++pendingIoCallbacks_;
     try
     {
-        conn->getLoop()->queueInLoop([this, callback = std::move(callback)]
+        conn->getLoop()->queueInLoop(
+            [this, callback = std::move(callback)]
             {
                 struct Done
                 {
@@ -259,10 +273,7 @@ void HttpServer::onSocketMessage(const muduo::net::TcpConnectionPtr &conn, muduo
     }
     updatePendingWrite(conn);
     auto *plain = state->requestBuffer(conn);
-    if (conn->connected() && plain->readableBytes())
-    {
-        onMessage(conn, plain);
-    }
+    if (conn->connected() && plain->readableBytes()) { onMessage(conn, plain); }
     else if (state->tls->peerClosed())
     {
         state->disconnected->store(true, std::memory_order_relaxed);
@@ -281,7 +292,10 @@ bool HttpServer::sendBytes(const muduo::net::TcpConnectionPtr &conn, std::string
             return false;
         }
     }
-    else { conn->send(bytes.data(), static_cast<int>(bytes.size())); }
+    else
+    {
+        conn->send(bytes.data(), static_cast<int>(bytes.size()));
+    }
     updatePendingWrite(conn);
     return true;
 }
@@ -378,10 +392,7 @@ void HttpServer::onMessage(const muduo::net::TcpConnectionPtr &conn, muduo::net:
     const bool sendContinue = context->takeContinueRequest();
     if (!context->gotAll())
     {
-        if (sendContinue)
-        {
-            sendBytes(conn, "HTTP/1.1 100 Continue\r\n\r\n");
-        }
+        if (sendContinue) { sendBytes(conn, "HTTP/1.1 100 Continue\r\n\r\n"); }
         return;
     }
 
@@ -414,7 +425,8 @@ void HttpServer::onMessage(const muduo::net::TcpConnectionPtr &conn, muduo::net:
         ++rejectedCount_;
         state->bufferPipeline = false;
         buf->retrieveAll();
-        sendRequestError(conn, HttpResponse::k503ServiceUnavailable, "Service Unavailable", &context->request());
+        sendRequestError(
+            conn, HttpResponse::k503ServiceUnavailable, "Service Unavailable", &context->request());
         return;
     }
 
@@ -426,8 +438,13 @@ void HttpServer::onMessage(const muduo::net::TcpConnectionPtr &conn, muduo::net:
         auto request = context->takeRequest();
         request.setRequestId(requestIdPrefix_ + std::to_string(requestNumber));
         request.setPeerAddress(conn->peerAddress().toIp());
-        workers_.run([this, conn, request = std::move(request), disconnected = state->disconnected, keepAlive]() mutable
-            { processRequestOnWorker(conn, std::move(request), std::move(disconnected), keepAlive); });
+        workers_.run(
+            [this, conn, request = std::move(request), disconnected = state->disconnected,
+                keepAlive]() mutable
+            {
+                processRequestOnWorker(
+                    conn, std::move(request), std::move(disconnected), keepAlive);
+            });
     }
     catch (const std::exception &e)
     {
@@ -528,21 +545,22 @@ std::size_t HttpServer::inFlightTasks() const
 std::string HttpServer::metrics() const
 {
     const auto metric = [](const char *name, auto value)
-        { return std::string(name) + " " + std::to_string(value) + "\n"; };
+    { return std::string(name) + " " + std::to_string(value) + "\n"; };
     return "# TYPE study_http_parsed_requests_total counter\n" +
-        metric("study_http_parsed_requests_total", requestCount_.load(std::memory_order_relaxed)) +
-        "# TYPE study_http_worker_exits_total counter\n" +
-        metric("study_http_worker_exits_total", workerCount_.load(std::memory_order_relaxed)) +
-        "# TYPE study_http_admission_rejected_total counter\n" +
-        metric("study_http_admission_rejected_total", rejectedCount_.load(std::memory_order_relaxed)) +
-        "# TYPE study_http_worker_errors_total counter\n" +
-        metric("study_http_worker_errors_total", errorCount_.load(std::memory_order_relaxed)) +
-        "# TYPE study_http_inflight gauge\n" +
-        metric("study_http_inflight", inFlightTasks()) +
-        "# TYPE study_http_io_threads gauge\n" +
-        metric("study_http_io_threads", ioThreadCount_) +
-        "# TYPE study_http_connections gauge\n" +
-        metric("study_http_connections", listener_->connectionCount());
+           metric(
+               "study_http_parsed_requests_total", requestCount_.load(std::memory_order_relaxed)) +
+           "# TYPE study_http_worker_exits_total counter\n" +
+           metric("study_http_worker_exits_total", workerCount_.load(std::memory_order_relaxed)) +
+           "# TYPE study_http_admission_rejected_total counter\n" +
+           metric("study_http_admission_rejected_total",
+               rejectedCount_.load(std::memory_order_relaxed)) +
+           "# TYPE study_http_worker_errors_total counter\n" +
+           metric("study_http_worker_errors_total", errorCount_.load(std::memory_order_relaxed)) +
+           "# TYPE study_http_inflight gauge\n" + metric("study_http_inflight", inFlightTasks()) +
+           "# TYPE study_http_io_threads gauge\n" +
+           metric("study_http_io_threads", ioThreadCount_) +
+           "# TYPE study_http_connections gauge\n" +
+           metric("study_http_connections", listener_->connectionCount());
 }
 
 void HttpServer::sendRequestError(const muduo::net::TcpConnectionPtr &conn,
@@ -570,7 +588,8 @@ void HttpServer::start()
     ensureConfigurable();
     started_ = true;
     workers_.start(static_cast<int>(workerThreadCount_));
-    listener_->start(static_cast<int>(ioThreadCount_), maxConnections_,
+    listener_->start(
+        static_cast<int>(ioThreadCount_), maxConnections_,
         [this](const auto &conn) { onConnection(conn); },
         [this](const auto &conn, auto *buffer, auto) { onSocketMessage(conn, *buffer); },
         [this](const auto &conn) { updatePendingWrite(conn); });
@@ -596,9 +615,11 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
     if (!headersOnly && request.version() == "HTTP/1.1" &&
         request.getHeader("Accept").find("text/event-stream") != std::string::npos)
     {
-        response.setStreamCancellation([disconnected] { return disconnected->load(std::memory_order_relaxed); });
+        response.setStreamCancellation(
+            [disconnected] { return disconnected->load(std::memory_order_relaxed); });
         auto pending = std::make_shared<std::atomic_size_t>(0);
-        response.setEventSink([this, conn, disconnected, pending](std::string bytes, bool finished)
+        response.setEventSink(
+            [this, conn, disconnected, pending](std::string bytes, bool finished)
             {
                 if (disconnected->load(std::memory_order_relaxed)) { return false; }
                 const auto size = bytes.size();
@@ -612,10 +633,14 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
                 try
                 {
                     queueForConnection(conn,
-                        [this, conn, disconnected, pending, bytes = std::move(bytes), size, finished]
+                        [this, conn, disconnected, pending, bytes = std::move(bytes), size,
+                            finished]
                         {
                             pending->fetch_sub(size, std::memory_order_relaxed);
-                            if (!conn->connected() || disconnected->load(std::memory_order_relaxed)) { return; }
+                            if (!conn->connected() || disconnected->load(std::memory_order_relaxed))
+                            {
+                                return;
+                            }
                             if (conn->outputBuffer()->readableBytes() > 128 * 1024)
                             {
                                 disconnected->store(true, std::memory_order_relaxed);
@@ -642,9 +667,7 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
             request, response,
 
             [this, &request](const HttpRequest &, HttpResponse &resp)
-            {
-                handleRequest(request, &resp);
-            },
+            { handleRequest(request, &resp); },
 
             [&](std::exception_ptr, HttpResponse &resp)
             {
@@ -655,7 +678,8 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
     catch (const std::exception &e)
     {
         if (!errorResponseReady ||
-            (!response.eventStreamStarted() && response.statusCode() != HttpResponse::k500InternalServerError))
+            (!response.eventStreamStarted() &&
+                response.statusCode() != HttpResponse::k500InternalServerError))
         {
             setInternalServerError(response, request.requestId(), sslContext_ != nullptr);
         }
@@ -665,7 +689,8 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
     catch (...)
     {
         if (!errorResponseReady ||
-            (!response.eventStreamStarted() && response.statusCode() != HttpResponse::k500InternalServerError))
+            (!response.eventStreamStarted() &&
+                response.statusCode() != HttpResponse::k500InternalServerError))
         {
             setInternalServerError(response, request.requestId(), sslContext_ != nullptr);
         }
@@ -674,9 +699,11 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
     }
 
     if (errorResponseReady || response.statusCode() >= 500) { ++errorCount_; }
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - startedAt);
-    LOG_INFO << "HTTP request_id=" << request.requestId() << " status=" << static_cast<int>(response.statusCode())
-        << " elapsed_ms=" << elapsed.count() << " streaming=" << response.eventStreamStarted();
+    const auto elapsed =
+        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - startedAt);
+    LOG_INFO << "HTTP request_id=" << request.requestId()
+             << " status=" << static_cast<int>(response.statusCode())
+             << " elapsed_ms=" << elapsed.count() << " streaming=" << response.eventStreamStarted();
 
     if (response.eventStreamStarted())
     {
@@ -686,7 +713,8 @@ void HttpServer::processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpR
     if (request.version() == "HTTP/1.0") { response.useHttp10(); }
     try
     {
-        queueForConnection(conn, [this, conn, headersOnly, response = std::move(response)]() mutable
+        queueForConnection(conn,
+            [this, conn, headersOnly, response = std::move(response)]() mutable
             {
                 if (conn->connected()) { sendWorkerResponse(conn, response, headersOnly); }
             });
@@ -701,12 +729,13 @@ void HttpServer::sendWorkerResponse(
     const muduo::net::TcpConnectionPtr &conn, HttpResponse &response, bool headersOnly)
 {
     auto *state = getConnectionState(conn);
-    if (!state) { conn->forceClose(); return; }
-
-    if (stopping_.load() || !state->bufferPipeline)
+    if (!state)
     {
-        response.setCloseConnection(true);
+        conn->forceClose();
+        return;
     }
+
+    if (stopping_.load() || !state->bufferPipeline) { response.setCloseConnection(true); }
     // Bound queued output from clients that submit requests but read slowly.
     if (conn->outputBuffer()->readableBytes() > 256 * 1024)
     {
@@ -775,7 +804,8 @@ void HttpServer::rejectReceiveTimeout(const muduo::net::TcpConnectionPtr &conn)
         return;
     }
 
-    sendRequestError(conn, HttpResponse::k408RequestTimeout, "Request Timeout", &state->http.request());
+    sendRequestError(
+        conn, HttpResponse::k408RequestTimeout, "Request Timeout", &state->http.request());
 }
 
 } // namespace http

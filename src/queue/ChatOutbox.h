@@ -7,7 +7,10 @@
 #include <string>
 #include <thread>
 
-namespace http::db { class DbConnectionPool; }
+namespace http::db
+{
+class DbConnectionPool;
+}
 
 namespace http::queue
 {
@@ -42,4 +45,4 @@ class ChatOutbox
     std::atomic<std::uint64_t> quarantined_{0};
     std::thread worker_;
 };
-}
+} // namespace http::queue

@@ -104,7 +104,10 @@ std::string_view trim(std::string_view value)
 std::string_view takeToken(std::string_view &input)
 {
     std::size_t length = 0;
-    while (length < input.size() && field::validName(input.substr(length, 1))) { ++length; }
+    while (length < input.size() && field::validName(input.substr(length, 1)))
+    {
+        ++length;
+    }
     const auto token = input.substr(0, length);
     input.remove_prefix(length);
     return token;
@@ -158,7 +161,8 @@ bool HttpContext::finishHeaders()
     const bool hasLength = request_.hasHeader("Content-Length");
     if (request_.hasHeader("Transfer-Encoding"))
     {
-        if (!http11 || hasLength || field::lowerName(request_.getHeader("Transfer-Encoding")) != "chunked")
+        if (!http11 || hasLength ||
+            field::lowerName(request_.getHeader("Transfer-Encoding")) != "chunked")
         {
             return fail(ParseError::kBadRequest);
         }
@@ -172,7 +176,10 @@ bool HttpContext::finishHeaders()
             const auto value = request_.getHeader("Content-Length");
             const auto end = value.data() + value.size();
             const auto result = std::from_chars(value.data(), end, length);
-            if (result.ec != std::errc{} || result.ptr != end) { return fail(ParseError::kBadRequest); }
+            if (result.ec != std::errc{} || result.ptr != end)
+            {
+                return fail(ParseError::kBadRequest);
+            }
         }
         if (length > kMaxBodyBytes) { return fail(ParseError::kBodyTooLarge); }
         request_.setContentLength(length);
@@ -225,7 +232,8 @@ bool HttpContext::readTrailer(std::string_view line)
 
     const auto colon = line.find(':');
     const auto name = line.substr(0, colon);
-    if (colon == std::string_view::npos || !field::validName(name) || !field::validValue(line.substr(colon + 1)))
+    if (colon == std::string_view::npos || !field::validName(name) ||
+        !field::validValue(line.substr(colon + 1)))
     {
         return fail(ParseError::kBadRequest);
     }
@@ -272,8 +280,14 @@ bool HttpContext::parseRequest(muduo::net::Buffer *buf)
         if (state_ == kExpectChunkEnd)
         {
             if (buf->readableBytes() < 2) { return true; }
-            if (std::string_view(buf->peek(), 2) != "\r\n") { return fail(ParseError::kBadRequest); }
-            if (chunkMetadataBytes_ + 2 > kMaxChunkMetadataBytes) { return fail(ParseError::kHeadersTooLarge); }
+            if (std::string_view(buf->peek(), 2) != "\r\n")
+            {
+                return fail(ParseError::kBadRequest);
+            }
+            if (chunkMetadataBytes_ + 2 > kMaxChunkMetadataBytes)
+            {
+                return fail(ParseError::kHeadersTooLarge);
+            }
             chunkMetadataBytes_ += 2;
             buf->retrieve(2);
             state_ = kExpectChunkSize;
@@ -282,9 +296,12 @@ bool HttpContext::parseRequest(muduo::net::Buffer *buf)
 
         const bool requestLine = state_ == kExpectRequestLine;
         const bool chunkLine = state_ == kExpectChunkSize || state_ == kExpectTrailers;
-        const auto remaining = requestLine ? kMaxRequestLineBytes :
-            (chunkLine ? kMaxChunkMetadataBytes - chunkMetadataBytes_ : kMaxHeaderBytes - headerBytes_);
-        const auto tooLarge = requestLine ? ParseError::kRequestLineTooLong : ParseError::kHeadersTooLarge;
+        const auto remaining = requestLine
+                                   ? kMaxRequestLineBytes
+                                   : (chunkLine ? kMaxChunkMetadataBytes - chunkMetadataBytes_
+                                                : kMaxHeaderBytes - headerBytes_);
+        const auto tooLarge =
+            requestLine ? ParseError::kRequestLineTooLong : ParseError::kHeadersTooLarge;
         if (remaining < 2) { return fail(tooLarge); }
 
         const char *crlf = buf->findCRLF();
@@ -312,8 +329,9 @@ bool HttpContext::parseRequest(muduo::net::Buffer *buf)
             else
             {
                 const auto colon = line.find(':');
-                if (colon == std::string_view::npos || !request_.addHeader(
-                        std::string(line.substr(0, colon)), std::string(trim(line.substr(colon + 1)))))
+                if (colon == std::string_view::npos ||
+                    !request_.addHeader(std::string(line.substr(0, colon)),
+                        std::string(trim(line.substr(colon + 1)))))
                 {
                     return fail(ParseError::kBadRequest);
                 }

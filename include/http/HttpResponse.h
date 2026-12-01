@@ -57,7 +57,8 @@ class HttpResponse
 
     using EventSink = std::function<bool(std::string, bool)>;
     void setEventSink(EventSink sink) { sink_ = std::move(sink); }
-    void setStreamCancellation(std::function<bool()> cancelled) { cancelled_ = std::move(cancelled); }
+    void setStreamCancellation(std::function<bool()> cancelled)
+    { cancelled_ = std::move(cancelled); }
     bool eventStreamCancelled() const { return cancelled_ && cancelled_(); }
     bool startEventStream();
     bool sendEvent(const std::string &event, const std::string &data) const;

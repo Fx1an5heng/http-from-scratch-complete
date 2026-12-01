@@ -36,4 +36,4 @@ class SpeechClient
     std::string token_;
     std::chrono::steady_clock::time_point expiration_{};
 };
-}
+} // namespace http::media

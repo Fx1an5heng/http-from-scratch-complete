@@ -51,10 +51,8 @@ struct StudyServer::Impl
     bool initialized = false;
 
     Impl(Settings cfg, std::string serverName)
-        : config(std::move(cfg)),
-          db(config.database),
-          server(&loop, makeListenAddress(config), std::move(serverName)),
-          signals(loop, server)
+        : config(std::move(cfg)), db(config.database),
+          server(&loop, makeListenAddress(config), std::move(serverName)), signals(loop, server)
     {
         muduo::Logger::setLogLevel(config.logRequests ? muduo::Logger::INFO : muduo::Logger::WARN);
         if (!config.imageModel.empty()) { image.emplace(config.imageModel, config.imageLabels); }
@@ -74,9 +72,8 @@ struct StudyServer::Impl
         {
             throw std::runtime_error("API policy registration failed");
         }
-        if (redis &&
-            !http::redis::enableRateLimit(server, *redis, config.authRate, config.apiRate,
-                config.rateWindow, config.trustProxy))
+        if (redis && !http::redis::enableRateLimit(server, *redis, config.authRate, config.apiRate,
+                         config.rateWindow, config.trustProxy))
         {
             throw std::runtime_error("Redis middleware registration failed");
         }
@@ -86,19 +83,22 @@ struct StudyServer::Impl
     {
         std::unique_ptr<http::session::SessionStorage> storage;
         if (redis) { storage = std::make_unique<http::redis::Storage>(*redis, config.sessionTtl); }
-        else { storage = std::make_unique<http::session::MemorySessionStorage>(); }
-        server.setSessionManager(
-            std::make_unique<http::session::SessionManager>(
-                std::move(storage), config.sessionTtl, config.secureCookie));
+        else
+        {
+            storage = std::make_unique<http::session::MemorySessionStorage>();
+        }
+        server.setSessionManager(std::make_unique<http::session::SessionManager>(
+            std::move(storage), config.sessionTtl, config.secureCookie));
     }
 
     void initializeRouter()
     {
-        if (!registerOperations(server, db, redis ? &*redis : nullptr, outbox ? &*outbox : nullptr) ||
+        if (!registerOperations(
+                server, db, redis ? &*redis : nullptr, outbox ? &*outbox : nullptr) ||
             !http::app::registerWebRoutes(server, config.webRoot) ||
             !http::app::registerAccountRoutes(server, db, std::move(config.registerInviteCode)) ||
-            !http::app::registerMediaRoutes(server, db, image ? &*image : nullptr, speech ? &*speech : nullptr,
-                redis ? &*redis : nullptr, config.dailyTtsLimit) ||
+            !http::app::registerMediaRoutes(server, db, image ? &*image : nullptr,
+                speech ? &*speech : nullptr, redis ? &*redis : nullptr, config.dailyTtsLimit) ||
             !http::chat::registerChatRoutes(server, db, config.models, outbox.has_value(),
                 redis ? &*redis : nullptr, config.dailyChatLimit) ||
             (config.demos && !http::app::registerDemoRoutes(server, db)))

@@ -7,8 +7,8 @@
 #include <cerrno>
 #include <cstdint>
 #include <sched.h>
-#include <system_error>
 #include <sys/eventfd.h>
+#include <system_error>
 #include <unistd.h>
 
 namespace http::app
@@ -32,7 +32,7 @@ void wakeOnSignal(int) noexcept
     --activeSignalHandlers;
     errno = savedErrno;
 }
-}
+} // namespace
 
 ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server)
     : loop_(loop), server_(server)
@@ -52,13 +52,17 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
     action.sa_flags = SA_RESTART;
     sigemptyset(&action.sa_mask);
     const bool interruptReady = sigaction(SIGINT, &action, &originalInterrupt_) == 0;
-    const bool terminateReady = interruptReady && sigaction(SIGTERM, &action, &originalTerminate_) == 0;
+    const bool terminateReady =
+        interruptReady && sigaction(SIGTERM, &action, &originalTerminate_) == 0;
     if (!terminateReady)
     {
         const int error = errno;
         if (interruptReady) { sigaction(SIGINT, &originalInterrupt_, nullptr); }
         signalFd.store(-1);
-        while (activeSignalHandlers.load() != 0) { sched_yield(); }
+        while (activeSignalHandlers.load() != 0)
+        {
+            sched_yield();
+        }
         close(fd_);
         throw std::system_error(error, std::generic_category(), "sigaction");
     }
@@ -74,7 +78,10 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
         sigaction(SIGTERM, &originalTerminate_, nullptr);
         sigaction(SIGINT, &originalInterrupt_, nullptr);
         signalFd.store(-1);
-        while (activeSignalHandlers.load() != 0) { sched_yield(); }
+        while (activeSignalHandlers.load() != 0)
+        {
+            sched_yield();
+        }
         close(fd_);
         throw;
     }
@@ -92,7 +99,10 @@ ShutdownSignals::~ShutdownSignals()
     signalFd.store(-1);
     sigaction(SIGTERM, &originalTerminate_, nullptr);
     sigaction(SIGINT, &originalInterrupt_, nullptr);
-    while (activeSignalHandlers.load() != 0) { sched_yield(); }
+    while (activeSignalHandlers.load() != 0)
+    {
+        sched_yield();
+    }
     close(fd_);
 }
 
@@ -112,7 +122,8 @@ void ShutdownSignals::pollDrain()
     // Inspect the socket queues behind those response callbacks.
     if (server_.inFlightTasks() == 0)
     {
-        loop_.queueInLoop([this]
+        loop_.queueInLoop(
+            [this]
             {
                 const auto now = std::chrono::steady_clock::now();
                 if (!flushDeadline_)
@@ -137,4 +148,4 @@ void ShutdownSignals::pollDrain()
     }
     timer_ = loop_.runAfter(0.02, [this] { pollDrain(); });
 }
-}
+} // namespace http::app

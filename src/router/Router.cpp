@@ -67,7 +67,10 @@ std::string dynamicShape(const std::string &pattern)
             if (part.size() == 1 || !parameters.insert(part.substr(1)).second) { return {}; }
             shape += ':';
         }
-        else { shape += part; }
+        else
+        {
+            shape += part;
+        }
         if (slash == std::string::npos) { break; }
         pos = slash + 1;
     }
@@ -110,7 +113,8 @@ bool Router::routeInPlace(HttpRequest &request, HttpResponse *response) const
 {
     if (response == nullptr) { return false; }
     if (routeForMethod(request, response, request.method())) { return true; }
-    return request.method() == HttpRequest::kHead && routeForMethod(request, response, HttpRequest::kGet);
+    return request.method() == HttpRequest::kHead &&
+           routeForMethod(request, response, HttpRequest::kGet);
 }
 
 bool Router::routeForMethod(
@@ -154,10 +158,7 @@ bool Router::registerDynamicCallback(
 {
     // 1. 注册参数合法性检查
     const auto shape = dynamicShape(pattern);
-    if (method == HttpRequest::kInvalid || !callback || shape.empty())
-    {
-        return false;
-    }
+    if (method == HttpRequest::kInvalid || !callback || shape.empty()) { return false; }
 
     // 2. 检查是否重复注册
     for (const auto &route : dynamicRoutes_)

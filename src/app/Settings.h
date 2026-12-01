@@ -1,8 +1,8 @@
 #pragma once
 
+#include "ai/ModelClient.h"
 #include "db/DbConnectionPool.h"
 #include "http/SslConfig.h"
-#include "ai/ModelClient.h"
 #include "media/SpeechClient.h"
 #include "queue/ChatOutbox.h"
 #include "redis/Redis.h"
@@ -47,4 +47,4 @@ struct Settings
 
     static Settings fromEnvironment();
 };
-}
+} // namespace http::app

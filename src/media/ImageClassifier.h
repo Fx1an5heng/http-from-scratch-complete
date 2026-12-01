@@ -23,4 +23,4 @@ class ImageClassifier
     std::vector<std::string> labels_;
     std::mutex mutex_;
 };
-}
+} // namespace http::media

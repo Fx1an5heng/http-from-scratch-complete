@@ -14,14 +14,16 @@ namespace
 {
 constexpr std::size_t kRecordBytes = 16 * 1024;
 constexpr std::size_t kMaxWireInput = 256 * 1024;
-}
+} // namespace
 
-SslConnection::SslConnection(const SslContext &context)
-    : ssl_(SSL_new(context.get()), SSL_free)
+SslConnection::SslConnection(const SslContext &context) : ssl_(SSL_new(context.get()), SSL_free)
 {
     std::unique_ptr<BIO, decltype(&BIO_free)> incoming(BIO_new(BIO_s_mem()), BIO_free);
     std::unique_ptr<BIO, decltype(&BIO_free)> outgoing(BIO_new(BIO_s_mem()), BIO_free);
-    if (!ssl_ || !incoming || !outgoing) { throw std::runtime_error("Cannot allocate TLS connection"); }
+    if (!ssl_ || !incoming || !outgoing)
+    {
+        throw std::runtime_error("Cannot allocate TLS connection");
+    }
     // SSL owns both BIOs after these calls. An empty input BIO requests another read.
     BIO_set_mem_eof_return(incoming.get(), -1);
     SSL_set0_rbio(ssl_.get(), incoming.release());
@@ -42,14 +44,18 @@ void SslConnection::flush(muduo::net::TcpConnection &transport)
     }
 }
 
-bool SslConnection::receive(muduo::net::TcpConnection &transport, muduo::net::Buffer &wire, std::size_t inputLimit)
+bool SslConnection::receive(
+    muduo::net::TcpConnection &transport, muduo::net::Buffer &wire, std::size_t inputLimit)
 {
     auto *incoming = SSL_get_rbio(ssl_.get());
     const auto size = wire.readableBytes();
     if (size > kMaxWireInput || BIO_ctrl_pending(incoming) > kMaxWireInput - size) { return false; }
 
     std::size_t written = 0;
-    if (size && (BIO_write_ex(incoming, wire.peek(), size, &written) != 1 || written != size)) { return false; }
+    if (size && (BIO_write_ex(incoming, wire.peek(), size, &written) != 1 || written != size))
+    {
+        return false;
+    }
     wire.retrieve(size);
     if (!established())
     {
@@ -78,7 +84,11 @@ bool SslConnection::receive(muduo::net::TcpConnection &transport, muduo::net::Bu
             }
             return error == SSL_ERROR_WANT_READ;
         }
-        if (plaintext_.readableBytes() > inputLimit || count > inputLimit - plaintext_.readableBytes()) { return false; }
+        if (plaintext_.readableBytes() > inputLimit ||
+            count > inputLimit - plaintext_.readableBytes())
+        {
+            return false;
+        }
         plaintext_.append(bytes.data(), count);
     }
 }
@@ -91,7 +101,10 @@ bool SslConnection::send(muduo::net::TcpConnection &transport, std::string_view 
         const auto size = std::min(bytes.size(), kRecordBytes);
         std::size_t count = 0;
         ERR_clear_error();
-        if (SSL_write_ex(ssl_.get(), bytes.data(), size, &count) != 1 || count == 0) { return false; }
+        if (SSL_write_ex(ssl_.get(), bytes.data(), size, &count) != 1 || count == 0)
+        {
+            return false;
+        }
         flush(transport);
         bytes.remove_prefix(count);
     }
@@ -109,4 +122,4 @@ void SslConnection::close(muduo::net::TcpConnection &transport)
     transport.shutdown();
     transport.forceCloseWithDelay(2);
 }
-}
+} // namespace http

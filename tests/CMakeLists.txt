@@ -29,7 +29,7 @@ add_cpp_test(test_mysql_connection test_db_support mysql)
 add_cpp_test(test_db_connection_pool test_db_support mysql)
 add_cpp_test(test_chat_transaction test_db_support mysql)
 
-# Only the tests that start temporary services or drive real HTTP use Python.
+# 只有需要拉起临时依赖服务或真实网络收发的集成测试才使用 Python。
 option(HTTP_INTEGRATION_TESTS "Register process and network integration tests" ON)
 if(HTTP_INTEGRATION_TESTS)
     find_package(Python3 QUIET COMPONENTS Interpreter)

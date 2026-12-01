@@ -18,6 +18,7 @@
 namespace
 {
 
+// 拓扑测试模式：直接验证 HttpTcpListener 的多 I/O 线程绑定与连接所属线程一致性
 int testListener(unsigned short port)
 {
     muduo::net::EventLoop loop;
@@ -57,6 +58,7 @@ int main(int argc, char **argv)
     server.setIoThreadCount(2);
     server.setWorkerThreadCount(mode == "slow-writes" ? 2 : 1);
     server.setMaxInFlightTasks(2);
+    // 按测试场景启用不同模式：连接上限、慢响应写排空、SSE 背压熔断
     if (mode == "limit") { server.setMaxConnections(2); }
     if (mode == "slow-writes")
     {
@@ -80,6 +82,7 @@ int main(int argc, char **argv)
                 std::ofstream(gates / "sse-unbounded");
             });
     }
+    // 通过临时目录下的门控文件与 Python 测试进程同步阻塞/放行时机
     server.addDynamicRoute(http::HttpRequest::kGet, "/work/:id",
         [&gates](const http::HttpRequest &request, http::HttpResponse *response)
         {

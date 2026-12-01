@@ -197,4 +197,4 @@ bool registerDemoRoutes(HttpServer &server, db::DbConnectionPool &dbPool)
 
     return true;
 }
-}
+} // namespace http::app

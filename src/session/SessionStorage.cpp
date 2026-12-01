@@ -11,7 +11,6 @@ std::shared_ptr<Session> SessionStorage::renew(const std::string &id)
     return value;
 }
 
-
 void MemorySessionStorage::save(const std::shared_ptr<Session> &session)
 { // 这里我们必须使用引用，因为mutex不允许复制行为
     if (!session) { throw std::invalid_argument("Cannot save a null session"); }
@@ -25,7 +24,10 @@ void MemorySessionStorage::save(const std::shared_ptr<Session> &session)
         for (auto it = sessions_.begin(); it != sessions_.end();)
         {
             if (it->second->isExpired()) { it = sessions_.erase(it); }
-            else { ++it; }
+            else
+            {
+                ++it;
+            }
         }
         nextSweep_ = now + std::chrono::minutes(1);
     }

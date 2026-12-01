@@ -98,7 +98,6 @@ void HttpResponse::appendStatusAndHeaders(muduo::net::Buffer *output) const
     {
         output->append("Set-Cookie: " + cookie + "\r\n");
     }
-
 }
 
 void HttpResponse::appendToBuffer(muduo::net::Buffer *output, bool headersOnly) const

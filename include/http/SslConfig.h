@@ -9,4 +9,4 @@ struct SslConfig
     std::string certificateChain;
     std::string privateKey;
 };
-}
+} // namespace http

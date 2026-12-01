@@ -39,20 +39,20 @@ CliOverrides parseCommandLine(int argc, char *argv[])
     {
         switch (opt)
         {
-            case 'p':
-                overrides.port = static_cast<unsigned short>(parseBound("-p", optarg, 1, 65535));
-                break;
-            case 't':
-                overrides.ioThreads = parseBound("-t", optarg, 1, 32);
-                break;
-            case 'w':
-                overrides.workers = parseBound("-w", optarg, 1, 32);
-                break;
-            case 'h':
-                overrides.showHelp = true;
-                return overrides;
-            default:
-                throw std::invalid_argument("Unsupported command line option");
+        case 'p':
+            overrides.port = static_cast<unsigned short>(parseBound("-p", optarg, 1, 65535));
+            break;
+        case 't':
+            overrides.ioThreads = parseBound("-t", optarg, 1, 32);
+            break;
+        case 'w':
+            overrides.workers = parseBound("-w", optarg, 1, 32);
+            break;
+        case 'h':
+            overrides.showHelp = true;
+            return overrides;
+        default:
+            throw std::invalid_argument("Unsupported command line option");
         }
     }
     return overrides;
@@ -67,8 +67,7 @@ int main(int argc, char *argv[])
         const auto cli = parseCommandLine(argc, argv);
         if (cli.showHelp)
         {
-            std::cout << "Usage: " << argv[0]
-                      << " [-p port] [-t io_threads] [-w workers]\n";
+            std::cout << "Usage: " << argv[0] << " [-p port] [-t io_threads] [-w workers]\n";
             return 0;
         }
 

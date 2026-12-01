@@ -27,6 +27,7 @@ def read(stream, headers_only=False):
     return version, int(status), headers[b"connection"].lower(), stream.read(int(headers[b"content-length"]))
 
 
+# 验证 Keep-Alive、管线化请求、HTTP/1.0 兼容及请求头接收超时（408）
 def run(server, port, folder):
     with subprocess.Popen([server, str(port), folder], stdout=subprocess.PIPE, text=True) as app:
         try:
@@ -58,6 +59,7 @@ def run(server, port, folder):
                 app.kill()
 
 
+# 验证 chunked 分块传输、100-continue 握手与 HEAD 只发头行为
 def verify_framing(server, port, folder):
     with subprocess.Popen([server, str(port), folder], stdout=subprocess.PIPE, text=True) as app:
         try:
@@ -86,6 +88,7 @@ def verify_framing(server, port, folder):
                 app.kill()
 
 
+# 验证最大并发连接数上限：超出上限的新建 TCP 连接直接关闭
 def verify_connection_limit(server, port, folder):
     with subprocess.Popen([server, str(port), folder, "limit"],
                           stdout=subprocess.PIPE, text=True) as app:
@@ -108,6 +111,7 @@ def verify_connection_limit(server, port, folder):
                 app.kill()
 
 
+# 验证多 I/O 线程绑定：不同连接分摊到不同 I/O 线程，同连接始终由固定线程处理
 def verify_io_owners(server, port, folder):
     args = [server, str(port), folder, "topology"]
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True) as app:
@@ -122,7 +126,7 @@ def verify_io_owners(server, port, folder):
                     assert first_owner != second_owner
                     first.sendall(b"again\n")
                     assert int(a.readline()) == first_owner
-                    # The listener destructor still has two live sockets to retire.
+                    # 监听器析构时仍有两条活跃连接需要安全排空并关闭
                     first.sendall(b"stop\n")
                     assert app.wait(timeout=5) == 0
                     assert a.read(1) == b"" and b.read(1) == b""
@@ -131,6 +135,7 @@ def verify_io_owners(server, port, folder):
                 app.kill()
 
 
+# 验证慢客户端大包响应时的停机排空等待（至少等待刷写截止窗口）
 def verify_shutdown_with_slow_writes(server, port, folder):
     args = [server, str(port), folder, "slow-writes"]
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True) as app:
@@ -155,6 +160,7 @@ def verify_shutdown_with_slow_writes(server, port, folder):
                 app.kill()
 
 
+# 验证客户端不消费 SSE 数据触发发送缓冲区背压熔断，且不拖垮其他连接
 def verify_sse_backpressure(server, port, folder):
     args = [server, str(port), folder, "sse-backpressure"]
     with subprocess.Popen(args, stdout=subprocess.PIPE, text=True) as app:

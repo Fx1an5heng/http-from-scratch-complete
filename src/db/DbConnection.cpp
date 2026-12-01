@@ -19,14 +19,14 @@ sql::mysql::MySQL_Driver *initializedDriver()
     struct ThreadSetup
     {
         sql::mysql::MySQL_Driver *driver;
-        explicit ThreadSetup(sql::mysql::MySQL_Driver *owner) : driver(owner) { driver->threadInit(); }
+        explicit ThreadSetup(sql::mysql::MySQL_Driver *owner) : driver(owner)
+        { driver->threadInit(); }
         ~ThreadSetup() { driver->threadEnd(); }
     };
     thread_local ThreadSetup onThisThread(driver);
     return driver;
 }
-}
-
+} // namespace
 
 DbConnection::DbConnection(
     const std::string &host, const std::string &user, const std::string &password)

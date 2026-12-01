@@ -2,10 +2,10 @@
 #pragma once
 #include "http/HttpRequest.h"
 #include <cstddef>
+#include <muduo/net/Buffer.h>
 #include <string>
 #include <string_view>
 #include <utility>
-#include <muduo/net/Buffer.h>
 
 namespace http
 {

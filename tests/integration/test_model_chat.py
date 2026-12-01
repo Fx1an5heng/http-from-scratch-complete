@@ -12,6 +12,7 @@ import time
 from test_study_app import Client, free_port, login, run_server
 
 
+# 本地模拟大模型服务：支持正常问答、流式输出、并发屏障与 502/503/504 故障注入
 @contextlib.contextmanager
 def mock_model():
     received = []
@@ -81,6 +82,7 @@ def main():
     with mock_model() as (url, calls):
         config = {"AI_URL": url, "AI_MODEL": "test-model", "AI_TIMEOUT_MS": "750"}
         with run_server(executable, port, config):
+            # 1. 注册登录后创建会话，验证多轮问答时请求携带完整历史上下文
             Client(port).request("POST", "/api/register", account, expected=201)
             client = login(port, account)
             created = client.request("POST", "/api/conversations", {"title": "学习", "question": "第一轮"},
@@ -90,10 +92,12 @@ def main():
             assert client.request("POST", path + "/reply", {"question": "followup"})["answer"] == "Mock answer: followup"
             assert [x["role"] for x in calls[-1]] == ["user", "assistant", "user"]
 
+            # 2. 模型异常（502/503/504）不能写入半截消息，历史条数保持不变
             for question, expected in [("invalid", 502), ("overload", 503), ("timeout", 504)]:
                 client.request("POST", path + "/reply", {"question": question}, expected=expected)
                 assert len(client.request("GET", path)["messages"]) == 4
 
+            # 3. 并发对同一会话发起回复：借助屏障制造竞争，验证乐观锁返回 200 与 409
             cookie = client.cookie
             def post_race(question):
                 other = Client(port)
@@ -112,13 +116,13 @@ def main():
             assert first_page["next_after"] == 2 and len(first_page["messages"]) == 2
             assert len(client.request("GET", path + "?after=2")["messages"]) == 4
 
+        # 4. 服务重启后从 MySQL 恢复上下文，并验证原地重新生成（JSON 与 SSE 两种模式）
         with run_server(executable, port, config):
             client = login(port, account)
             assert len(client.request("GET", path)["messages"]) == 6
             assert client.request("POST", path + "/reply", {"question": "restart"})["answer"] == "Mock answer: restart"
             assert len(calls[-1]) == 7
 
-            # In-place regenerate (JSON & SSE) replaces last assistant reply without adding seq_no rows.
             assert client.request("POST", path + "/regenerate", {})["answer"] == "Mock answer v2: restart"
             after_regen = client.request("GET", path)["messages"]
             assert len(after_regen) == 8 and after_regen[-1]["content"] == "Mock answer v2: restart"
@@ -135,7 +139,7 @@ def main():
             after_sse_regen = client.request("GET", path)["messages"]
             assert len(after_sse_regen) == 8 and after_sse_regen[-1]["content"] == "Mock answer v3: restart"
 
-            # Recent-activity ordering + cursor pagination.
+            # 5. 最近活跃时间排序与游标分页
             time.sleep(0.02)
             newer = client.request("POST", "/api/conversations", {"title": "更新会话", "question": "第二条会话"},
                                    expected=201)

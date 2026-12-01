@@ -16,4 +16,4 @@ class SslContext
   private:
     std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)> context_;
 };
-}
+} // namespace http

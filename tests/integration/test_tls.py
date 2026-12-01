@@ -24,6 +24,7 @@ def main():
     origin = f"https://127.0.0.1:{port}"
     config = pathlib.Path(__file__).resolve().parents[2] / "deploy" / "Caddyfile"
     with tempfile.TemporaryDirectory(prefix="study-tls-") as dirname:
+        # 生成临时自签名 EC 证书，分别覆盖 Caddy 反代 HTTPS 与原生 OpenSSL HTTPS 两种模式
         root = pathlib.Path(dirname)
         cert, key = root / "cert.pem", root / "key.pem"
         subprocess.run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:P-256",
@@ -71,7 +72,7 @@ def main():
                 try:
                     until(ready)
                     if native:
-                        # Keep two requests on the same verified TLS socket.
+                        # 复用同一条已校验的 TLS 连接连续发送 HEAD 与 GET 请求
                         trust = ssl.create_default_context(cafile=str(cert))
                         with contextlib.closing(http.client.HTTPSConnection("127.0.0.1", port,
                                                                            context=trust, timeout=2)) as conn:
@@ -86,6 +87,7 @@ def main():
                             assert response.status == 200 and response.read() == b"ok\n" and conn.sock is socket
                     else:
                         assert request("GET", "/metrics")[0] == 404
+                    # 验证未信任证书被拒，以及 HTTPS 下注册/登录（Secure+HttpOnly Cookie、HSTS）
                     try:
                         request("GET", "/healthz", trusted=False)
                         raise AssertionError("An untrusted certificate was accepted")
@@ -98,6 +100,7 @@ def main():
                     assert hsts == "max-age=31536000"
                     name_value = cookie.split(";", 1)[0]
                     assert request("GET", "/api/me", cookie=name_value)[0] == 200
+                    # 覆盖 HTTPS 分块（chunked）创建会话、SSE 流式问答与退出注销
                     first = {"title": "TLS", "question": "TLS stream", "model": "deepseek"}
                     if native:
                         trust = ssl.create_default_context(cafile=str(cert))

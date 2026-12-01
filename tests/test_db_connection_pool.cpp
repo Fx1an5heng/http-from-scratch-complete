@@ -190,7 +190,9 @@ int main()
 
     std::cout << "[6/6] Prepared SQL query passed\n";
 
-    // Closing a connection from another lease forces the pool to replace it.
+    // =================================================
+    // 测试 7：连接被外部断开后，连接池应自动淘汰并重建替换
+    // =================================================
     std::uint64_t victimId;
     {
         auto stmt = spare->prepare("SELECT CONNECTION_ID()");

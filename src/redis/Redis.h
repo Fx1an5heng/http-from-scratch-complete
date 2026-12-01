@@ -4,15 +4,18 @@
 
 #include <chrono>
 #include <condition_variable>
-#include <mutex>
 #include <hiredis/hiredis.h>
+#include <mutex>
 
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-namespace http { class HttpServer; }
+namespace http
+{
+class HttpServer;
+}
 
 namespace http::redis
 {
@@ -64,10 +67,11 @@ class Storage final : public session::SessionStorage
     std::chrono::seconds ttl_;
 };
 
-bool enableRateLimit(HttpServer &server, const Client &client, unsigned auth,
-    unsigned other, unsigned seconds, bool trustLoopbackProxy);
+bool enableRateLimit(HttpServer &server, const Client &client, unsigned auth, unsigned other,
+    unsigned seconds, bool trustLoopbackProxy);
 
-// Atomically increments a sliding quota bucket; returns Retry-After seconds when exceeded, or nullopt if allowed.
-std::optional<long long> consumeQuota(const Client &client, const std::string &bucket,
-    unsigned limit, unsigned windowSeconds);
-}
+// Atomically increments a sliding quota bucket; returns Retry-After seconds when exceeded, or
+// nullopt if allowed.
+std::optional<long long> consumeQuota(
+    const Client &client, const std::string &bucket, unsigned limit, unsigned windowSeconds);
+} // namespace http::redis

@@ -40,12 +40,14 @@ def main():
         with subprocess.Popen([sys.argv[1], str(port), tmp], stdout=subprocess.PIPE, text=True) as server:
             try:
                 assert server.stdout.readline().strip() == "ready"
+                # 1. 验证 Worker 异常返回 500；同时打满在途上限（2）后超额请求直接 503 拒收
                 assert reply(send(port, "throw")) == (500, b"Internal Server Error\n")
                 holding = send(port, "hold")
                 wait_for(gates / "entered-hold")
                 disconnected = send(port, "abandoned")
                 time.sleep(0.08)
                 assert reply(send(port, "overloaded"))[0] == 503
+                # 2. 提前断开排队请求并释放占位，确认已断连任务被跳过且名额恢复
                 disconnected.close()
                 holding.close()
                 time.sleep(0.08)
@@ -60,6 +62,7 @@ def main():
                 assert received == (200, b"after")
                 assert not (gates / "entered-abandoned").exists()
 
+                # 3. 优雅停机测试：收到 SIGTERM 后拒收新请求（503），等在途请求处理完再退出 0
                 (gates / "entered-hold").unlink()
                 (gates / "release").unlink()
                 holding = send(port, "hold")

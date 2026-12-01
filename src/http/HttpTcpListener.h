@@ -8,7 +8,10 @@
 #include <memory>
 #include <string>
 
-namespace muduo::net { class Acceptor; }
+namespace muduo::net
+{
+class Acceptor;
+}
 
 namespace http
 {
@@ -21,8 +24,9 @@ class HttpTcpListener
         const std::string &name);
     ~HttpTcpListener();
 
-    void start(int ioThreads, std::size_t maxConnections, muduo::net::ConnectionCallback onConnection,
-        muduo::net::MessageCallback onMessage, muduo::net::WriteCompleteCallback onWriteComplete);
+    void start(int ioThreads, std::size_t maxConnections,
+        muduo::net::ConnectionCallback onConnection, muduo::net::MessageCallback onMessage,
+        muduo::net::WriteCompleteCallback onWriteComplete);
     void stopAccepting();
     void closeConnections();
     std::size_t connectionCount() const;

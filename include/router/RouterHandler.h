@@ -17,7 +17,6 @@ class RouterHandler
     virtual void handle(const HttpRequest &request, HttpResponse *response) = 0;
 
     using HandlerPtr = std::shared_ptr<RouterHandler>;
-
 };
 
 } // namespace http::router

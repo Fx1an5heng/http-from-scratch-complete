@@ -30,8 +30,7 @@ def upstream():
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
             if question == "long":
-                # Typical provider metadata repeats on every token. The wire
-                # body crosses 256 KiB while the final answer stays small.
+                # 模拟上游每个 token 都携带冗余元数据，原始 SSE 报文超过 256 KiB 但最终答案很短
                 delta = {"id": "fixture-" + "1" * 36, "object": "chat.completion.chunk",
                          "created": 1234567890, "model": "fixture-model",
                          "system_fingerprint": "fixture-fingerprint",
@@ -95,6 +94,7 @@ def main():
         ident = user.request("POST", "/api/conversations", {"title": "SSE", "question": "hi"},
                              expected=201)["conversation_id"]
         path = "/api/conversations/" + ident
+        # 1. 正常流式分段推送与落库：结束前数据库不保存半截回复，收到 [DONE] 后落库
         with stream(user, path) as response:
             assert event(response) == ("ready", {"model": "bailian"})
             assert event(response) == ("delta", {"text": "第一段 "})
@@ -105,6 +105,7 @@ def main():
             assert response.read() == b""
         assert len(user.request("GET", path)["messages"]) == 2
 
+        # 2. 上游未发 [DONE] 提前断流：推送 error 事件，且不把不完整回复写入数据库
         with stream(user, path, "incomplete") as response:
             assert event(response)[0] == "ready"
             assert event(response)[0] == "delta"
@@ -116,8 +117,7 @@ def main():
         with stream(user, path, "disconnect") as response:
             assert event(response)[0] == "ready"
             assert event(response)[0] == "delta"
-        # The metrics request itself uses one worker. Seeing only one in-flight
-        # request proves the idle upstream freed its worker before the gate opens.
+        # 3. 客户端中途断连：仅靠 /metrics 请求占 1 个 worker，证明阻塞上游已被取消并归还了名额
         until(lambda: b"study_http_inflight 1\n" in user.request("GET", "/metrics"), seconds=4)
         gate.set()
         assert len(user.request("GET", path)["messages"]) == 2
@@ -125,6 +125,7 @@ def main():
         unanswered = user.request("POST", "/api/conversations", {"title": "New question after failure",
                                   "question": "incomplete"}, expected=201)["conversation_id"]
         path = "/api/conversations/" + unanswered
+        # 4. 首轮流式失败返回 502 error 后，后续新问题长流式（>256 KiB）仍可正常落库，并验证最后已回复时 /reply 返回 409
         with stream(user, path) as response:
             assert event(response)[0] == "ready"
             assert event(response)[0] == "delta"

@@ -1,4 +1,4 @@
-"""Run CTest with a fresh MySQL 8 instance and an ephemeral account."""
+"""使用临时独立 MySQL 8 实例和随机测试账号运行 CTest。"""
 
 import argparse
 import contextlib
@@ -25,21 +25,25 @@ def mysql_environment():
         if not shutil.which(executable):
             raise RuntimeError(f"{executable} is required")
 
+    # 1. 创建临时工作目录并分配空闲端口
     with tempfile.TemporaryDirectory(prefix="study-mysql-") as path:
         work = pathlib.Path(path)
         data = work / "data"
         socket_path = work / "mysql.sock"
         log_path = work / "mysqld.log"
         port = choose_port()
+        # 2. 初始化全新的空 MySQL 数据目录
         server_cmd = ["mysqld", "--no-defaults", f"--datadir={data}", f"--log-error={log_path}"]
         subprocess.run([*server_cmd, "--initialize-insecure"], check=True, timeout=40)
 
+        # 3. 启动临时 mysqld 进程（仅监听 127.0.0.1，关闭 binlog）
         mysql_cmd = ["mysql", "--no-defaults", "--user=root", f"--socket={socket_path}"]
         with subprocess.Popen([*server_cmd, f"--port={port}", f"--socket={socket_path}",
                                f"--pid-file={work / 'mysqld.pid'}", "--skip-log-bin",
                                "--bind-address=127.0.0.1", "--skip-name-resolve", "--mysqlx=OFF", "--secure-file-priv=NULL",
                                "--innodb-buffer-pool-size=64M"]) as server:
             try:
+                # 4. 轮询等待 SELECT 1 成功，确认数据库可连接
                 until = time.monotonic() + 15
                 while subprocess.run([*mysql_cmd, "-e", "SELECT 1"], capture_output=True).returncode:
                     if time.monotonic() >= until or server.poll() is not None:
@@ -48,8 +52,10 @@ def mysql_environment():
                         raise RuntimeError("Isolated MySQL could not start")
                     time.sleep(0.1)
 
+                # 5. 按序号依次执行 sql/ 目录下的建表迁移脚本
                 for file in sorted((root / "sql").glob("[0-9]*.sql")):
                     subprocess.run(mysql_cmd, input=file.read_bytes(), check=True, timeout=15)
+                # 6. 创建随机密码的最小权限测试账号
                 secret = secrets.token_hex(20)
                 command = (
                     "CREATE USER 'study_test'@'127.0.0.1' IDENTIFIED BY '" + secret + "';"
@@ -58,10 +64,12 @@ def mysql_environment():
                 result = subprocess.run(mysql_cmd, input=command, text=True, capture_output=True, timeout=15)
                 if result.returncode:
                     raise RuntimeError("Failed to provision disposable MySQL account")
+                # 7. 把临时数据库地址和凭据注入环境变量，交给 CTest 使用
                 env = dict(os.environ, MYSQL_TEST_HOST=f"tcp://127.0.0.1:{port}",
                            MYSQL_TEST_USER="study_test", MYSQL_TEST_PASSWORD=secret)
                 yield env
             finally:
+                # 8. 测试结束：关闭临时 mysqld 进程（退出 with 后自动清理临时目录）
                 if server.poll() is None:
                     server.terminate()
                     try:
