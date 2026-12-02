@@ -35,7 +35,6 @@ int main()
 
     // 模拟收到一行HTTP请求
     std::string line = "GET /hello HTTP/1.1";
-
     const char *start = line.data();
     const char *end = start + line.size();
 
@@ -44,17 +43,13 @@ int main()
 
     // 解析GET
     bool ok = request.setMethod(start, space);
-
     assert(ok);
     assert(request.method() == http::HttpRequest::kGet);
-
     const std::string patch = "PATCH";
     assert(request.setMethod(patch.data(), patch.data() + patch.size()));
     assert(request.method() == http::HttpRequest::kPatch);
-
     const std::string del = "DELETE";
     assert(request.setMethod(del.data(), del.data() + del.size()));
     assert(request.method() == http::HttpRequest::kDelete);
-
     std::cout << "HttpRequest method test passed!\n";
 }

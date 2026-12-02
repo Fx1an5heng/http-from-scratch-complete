@@ -5,10 +5,9 @@
 
 namespace http::middleware
 {
-
 class Middleware
 {
-  public:
+public:
     virtual ~Middleware() = default;
 
     virtual bool before(HttpRequest &request, HttpResponse &response) = 0;

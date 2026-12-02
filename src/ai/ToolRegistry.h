@@ -13,14 +13,14 @@ struct HttpOptions;
 
 class ToolRegistry
 {
-  public:
+public:
     using Handler = std::function<nlohmann::json(const nlohmann::json &, const ModelCall &)>;
 
     void add(std::string name, std::string arguments, Handler handler);
     std::string prompt() const;
     nlohmann::json execute(const nlohmann::json &choice, const ModelCall &call) const;
 
-  private:
+private:
     struct Tool
     {
         std::string arguments;
@@ -29,6 +29,6 @@ class ToolRegistry
     std::map<std::string, Tool> tools_;
 };
 
-ToolRegistry makeStudyTools(
-    bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding);
+ToolRegistry
+makeStudyTools(bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding);
 } // namespace http::ai

@@ -18,7 +18,11 @@ class Client;
 
 namespace app
 {
-bool registerOperations(HttpServer &server, db::DbConnectionPool &db, const redis::Client *redis,
-    const queue::ChatOutbox *outbox);
+bool registerOperations(
+    HttpServer &server,
+    db::DbConnectionPool &db,
+    const redis::Client *redis,
+    const queue::ChatOutbox *outbox
+);
 }
 } // namespace http

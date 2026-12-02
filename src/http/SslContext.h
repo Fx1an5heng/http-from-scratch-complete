@@ -9,11 +9,14 @@ namespace http
 {
 class SslContext
 {
-  public:
+public:
     explicit SslContext(const SslConfig &config);
-    SSL_CTX *get() const { return context_.get(); }
+    SSL_CTX *get() const
+    {
+        return context_.get();
+    }
 
-  private:
+private:
     std::unique_ptr<SSL_CTX, decltype(&SSL_CTX_free)> context_;
 };
 } // namespace http

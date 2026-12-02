@@ -6,76 +6,54 @@
 
 namespace http
 {
-
 namespace
 {
-
 const char *defaultReason(HttpResponse::HttpStatusCode code)
 {
     switch (code)
     {
-    case HttpResponse::k200Ok:
-        return "OK";
-
-    case HttpResponse::k201Created:
-        return "Created";
-
-    case HttpResponse::k202Accepted:
-        return "Accepted";
-
-    case HttpResponse::k204NoContent:
-        return "No Content";
-
-    case HttpResponse::k400BadRequest:
-        return "Bad Request";
-
-    case HttpResponse::k401Unauthorized:
-        return "Unauthorized";
-
-    case HttpResponse::k403Forbidden:
-        return "Forbidden";
-
-    case HttpResponse::k404NotFound:
-        return "Not Found";
-
-    case HttpResponse::k408RequestTimeout:
-        return "Request Timeout";
-
-    case HttpResponse::k409Conflict:
-        return "Conflict";
-
-    case HttpResponse::k413PayloadTooLarge:
-        return "Payload Too Large";
-
-    case HttpResponse::k414UriTooLong:
-        return "URI Too Long";
-
-    case HttpResponse::k415UnsupportedMediaType:
-        return "Unsupported Media Type";
-
-    case HttpResponse::k417ExpectationFailed:
-        return "Expectation Failed";
-
-    case HttpResponse::k429TooManyRequests:
-        return "Too Many Requests";
-
-    case HttpResponse::k431RequestHeaderFieldsTooLarge:
-        return "Request Header Fields Too Large";
-
-    case HttpResponse::k500InternalServerError:
-        return "Internal Server Error";
-
-    case HttpResponse::k502BadGateway:
-        return "Bad Gateway";
-
-    case HttpResponse::k503ServiceUnavailable:
-        return "Service Unavailable";
-
-    case HttpResponse::k504GatewayTimeout:
-        return "Gateway Timeout";
-
-    default:
-        throw std::invalid_argument("Unsupported HTTP status code");
+        case HttpResponse::k200Ok:
+            return "OK";
+        case HttpResponse::k201Created:
+            return "Created";
+        case HttpResponse::k202Accepted:
+            return "Accepted";
+        case HttpResponse::k204NoContent:
+            return "No Content";
+        case HttpResponse::k400BadRequest:
+            return "Bad Request";
+        case HttpResponse::k401Unauthorized:
+            return "Unauthorized";
+        case HttpResponse::k403Forbidden:
+            return "Forbidden";
+        case HttpResponse::k404NotFound:
+            return "Not Found";
+        case HttpResponse::k408RequestTimeout:
+            return "Request Timeout";
+        case HttpResponse::k409Conflict:
+            return "Conflict";
+        case HttpResponse::k413PayloadTooLarge:
+            return "Payload Too Large";
+        case HttpResponse::k414UriTooLong:
+            return "URI Too Long";
+        case HttpResponse::k415UnsupportedMediaType:
+            return "Unsupported Media Type";
+        case HttpResponse::k417ExpectationFailed:
+            return "Expectation Failed";
+        case HttpResponse::k429TooManyRequests:
+            return "Too Many Requests";
+        case HttpResponse::k431RequestHeaderFieldsTooLarge:
+            return "Request Header Fields Too Large";
+        case HttpResponse::k500InternalServerError:
+            return "Internal Server Error";
+        case HttpResponse::k502BadGateway:
+            return "Bad Gateway";
+        case HttpResponse::k503ServiceUnavailable:
+            return "Service Unavailable";
+        case HttpResponse::k504GatewayTimeout:
+            return "Gateway Timeout";
+        default:
+            throw std::invalid_argument("Unsupported HTTP status code");
     }
 }
 } // namespace
@@ -86,14 +64,14 @@ void HttpResponse::appendStatusAndHeaders(muduo::net::Buffer *output) const
 
     // 1. 状态行
     output->append(
-        version_ + " " + std::to_string(static_cast<int>(statusCode_)) + " " + reason + "\r\n");
+        version_ + " " + std::to_string(static_cast<int>(statusCode_)) + " " + reason + "\r\n"
+    );
 
     // 2. 遍历响应头
     for (const auto &[key, value] : headers_)
     {
         output->append(key + ": " + value + "\r\n");
     }
-
     for (const auto &cookie : setCookies_)
     {
         output->append("Set-Cookie: " + cookie + "\r\n");
@@ -110,7 +88,10 @@ void HttpResponse::appendToBuffer(muduo::net::Buffer *output, bool headersOnly) 
     }
 
     // 4. 连接管理
-    if (closeConnection_) { output->append("Connection: close\r\n"); }
+    if (closeConnection_)
+    {
+        output->append("Connection: close\r\n");
+    }
     else
     {
         output->append("Connection: Keep-Alive\r\n");
@@ -120,12 +101,18 @@ void HttpResponse::appendToBuffer(muduo::net::Buffer *output, bool headersOnly) 
     output->append("\r\n");
 
     // 6. 响应体
-    if (!headersOnly && statusCode_ != k204NoContent) { output->append(body_); }
+    if (!headersOnly && statusCode_ != k204NoContent)
+    {
+        output->append(body_);
+    }
 }
 
 bool HttpResponse::startEventStream()
 {
-    if (!sink_ || streamStarted_) { return false; }
+    if (!sink_ || streamStarted_)
+    {
+        return false;
+    }
     setStatusCode(k200Ok);
     setContentType("text/event-stream");
     addHeader("Cache-Control", "no-cache, no-store");
@@ -139,7 +126,10 @@ bool HttpResponse::startEventStream()
 
 bool HttpResponse::sendEvent(const std::string &event, const std::string &data) const
 {
-    if (!streamStarted_) { return false; }
+    if (!streamStarted_)
+    {
+        return false;
+    }
     if (!field::validName(event) || data.find_first_of("\r\n") != std::string::npos)
     {
         throw std::invalid_argument("Invalid server-sent event");
@@ -152,7 +142,10 @@ bool HttpResponse::sendEvent(const std::string &event, const std::string &data) 
 
 void HttpResponse::finishEventStream() const
 {
-    if (streamStarted_) { sink_("0\r\n\r\n", true); }
+    if (streamStarted_)
+    {
+        sink_("0\r\n\r\n", true);
+    }
 }
 
 void HttpResponse::addHeader(const std::string &key, const std::string &value)
@@ -161,38 +154,32 @@ void HttpResponse::addHeader(const std::string &key, const std::string &value)
     {
         throw std::invalid_argument("Invalid HTTP response header");
     }
-
     const std::string name = field::lowerName(key);
-
     if (name == "content-length" || name == "connection" || name == "transfer-encoding")
     {
         throw std::invalid_argument("Reserved HTTP response header");
     }
-
     if (name == "set-cookie")
     {
         setCookies_.push_back(value);
-
         return;
     }
-
     headers_[name] = value;
 }
 
 void HttpResponse::setStatusCode(HttpStatusCode code)
 {
     defaultReason(code);
-
     statusCode_ = code;
-
     statusMessage_.clear();
 }
 
 void HttpResponse::setStatusMessage(const std::string &message)
 {
-    if (!field::validValue(message)) { throw std::invalid_argument("Invalid HTTP reason phrase"); }
-
+    if (!field::validValue(message))
+    {
+        throw std::invalid_argument("Invalid HTTP reason phrase");
+    }
     statusMessage_ = message;
 }
-
 } // namespace http

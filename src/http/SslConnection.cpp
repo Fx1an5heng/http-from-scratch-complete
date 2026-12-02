@@ -31,7 +31,10 @@ SslConnection::SslConnection(const SslContext &context) : ssl_(SSL_new(context.g
     SSL_set_accept_state(ssl_.get());
 }
 
-bool SslConnection::established() const { return SSL_is_init_finished(ssl_.get()) == 1; }
+bool SslConnection::established() const
+{
+    return SSL_is_init_finished(ssl_.get()) == 1;
+}
 
 void SslConnection::flush(muduo::net::TcpConnection &transport)
 {
@@ -45,12 +48,15 @@ void SslConnection::flush(muduo::net::TcpConnection &transport)
 }
 
 bool SslConnection::receive(
-    muduo::net::TcpConnection &transport, muduo::net::Buffer &wire, std::size_t inputLimit)
+    muduo::net::TcpConnection &transport, muduo::net::Buffer &wire, std::size_t inputLimit
+)
 {
     auto *incoming = SSL_get_rbio(ssl_.get());
     const auto size = wire.readableBytes();
-    if (size > kMaxWireInput || BIO_ctrl_pending(incoming) > kMaxWireInput - size) { return false; }
-
+    if (size > kMaxWireInput || BIO_ctrl_pending(incoming) > kMaxWireInput - size)
+    {
+        return false;
+    }
     std::size_t written = 0;
     if (size && (BIO_write_ex(incoming, wire.peek(), size, &written) != 1 || written != size))
     {
@@ -63,9 +69,11 @@ bool SslConnection::receive(
         const int status = SSL_accept(ssl_.get());
         const int error = status == 1 ? SSL_ERROR_NONE : SSL_get_error(ssl_.get(), status);
         flush(transport);
-        if (status != 1) { return error == SSL_ERROR_WANT_READ; }
+        if (status != 1)
+        {
+            return error == SSL_ERROR_WANT_READ;
+        }
     }
-
     std::array<char, kRecordBytes> bytes;
     for (;;)
     {
@@ -95,7 +103,10 @@ bool SslConnection::receive(
 
 bool SslConnection::send(muduo::net::TcpConnection &transport, std::string_view bytes)
 {
-    if (!established()) { return false; }
+    if (!established())
+    {
+        return false;
+    }
     while (!bytes.empty())
     {
         const auto size = std::min(bytes.size(), kRecordBytes);

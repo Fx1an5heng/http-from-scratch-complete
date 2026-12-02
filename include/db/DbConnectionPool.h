@@ -13,7 +13,6 @@
 
 namespace http::db
 {
-
 struct DbPoolConfig
 {
     std::string host;
@@ -24,13 +23,13 @@ struct DbPoolConfig
 
 class DbConnectionPool
 {
-  private:
+private:
     struct State;
 
-  public:
+public:
     class Lease
     {
-      public:
+    public:
         Lease() noexcept = default;
         ~Lease();
 
@@ -45,7 +44,7 @@ class DbConnectionPool
 
         void release() noexcept;
 
-      private:
+    private:
         friend class DbConnectionPool;
 
         Lease(std::shared_ptr<State> state, std::unique_ptr<DbConnection> connection) noexcept;
@@ -66,10 +65,12 @@ class DbConnectionPool
     Lease acquireFor(std::chrono::milliseconds timeout);
     void close() noexcept;
 
-  private:
+private:
     struct State
     {
-        explicit State(DbPoolConfig settings) : config(std::move(settings)) {}
+        explicit State(DbPoolConfig settings) : config(std::move(settings))
+        {
+        }
         const DbPoolConfig config;
         std::size_t total = 0;
         std::mutex mutex;
@@ -80,5 +81,4 @@ class DbConnectionPool
 
     std::shared_ptr<State> state_;
 };
-
 } // namespace http::db

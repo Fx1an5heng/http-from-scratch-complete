@@ -23,12 +23,12 @@ struct SpeechConfig
 
 class SpeechClient
 {
-  public:
+public:
     explicit SpeechClient(SpeechConfig config);
     std::string create(const std::string &text, std::string_view requestId);
     nlohmann::json query(const std::string &id, std::string_view requestId);
 
-  private:
+private:
     std::string accessToken(std::string_view requestId);
 
     SpeechConfig config_;

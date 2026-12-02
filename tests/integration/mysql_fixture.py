@@ -67,7 +67,7 @@ def mysql_environment():
                 # 7. 把临时数据库地址和凭据注入环境变量，交给 CTest 使用
                 env = dict(os.environ, MYSQL_TEST_HOST=f"tcp://127.0.0.1:{port}",
                            MYSQL_TEST_USER="study_test", MYSQL_TEST_PASSWORD=secret)
-                yield env
+                yield env #交还给demo
             finally:
                 # 8. 测试结束：关闭临时 mysqld 进程（退出 with 后自动清理临时目录）
                 if server.poll() is None:

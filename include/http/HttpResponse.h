@@ -10,7 +10,7 @@ namespace http
 {
 class HttpResponse
 {
-  public:
+public:
     enum HttpStatusCode
     {
         kUnknown = 0,
@@ -36,7 +36,10 @@ class HttpResponse
         k504GatewayTimeout = 504
     };
 
-    HttpStatusCode statusCode() const { return statusCode_; }
+    HttpStatusCode statusCode() const
+    {
+        return statusCode_;
+    }
 
     // 设置响应数据
     void setStatusCode(HttpStatusCode code);
@@ -45,30 +48,56 @@ class HttpResponse
 
     void addHeader(const std::string &key, const std::string &value);
 
-    void setContentType(const std::string &type) { addHeader("Content-Type", type); }
+    void setContentType(const std::string &type)
+    {
+        addHeader("Content-Type", type);
+    }
 
-    void setBody(const std::string &body) { body_ = body; }
+    void setBody(const std::string &body)
+    {
+        body_ = body;
+    }
 
-    void setCloseConnection(bool close) { closeConnection_ = close; }
+    void setCloseConnection(bool close)
+    {
+        closeConnection_ = close;
+    }
 
-    void useHttp10() { version_ = "HTTP/1.0"; }
+    void useHttp10()
+    {
+        version_ = "HTTP/1.0";
+    }
 
-    bool closeConnection() const { return closeConnection_; }
+    bool closeConnection() const
+    {
+        return closeConnection_;
+    }
 
     using EventSink = std::function<bool(std::string, bool)>;
-    void setEventSink(EventSink sink) { sink_ = std::move(sink); }
+    void setEventSink(EventSink sink)
+    {
+        sink_ = std::move(sink);
+    }
     void setStreamCancellation(std::function<bool()> cancelled)
-    { cancelled_ = std::move(cancelled); }
-    bool eventStreamCancelled() const { return cancelled_ && cancelled_(); }
+    {
+        cancelled_ = std::move(cancelled);
+    }
+    bool eventStreamCancelled() const
+    {
+        return cancelled_ && cancelled_();
+    }
     bool startEventStream();
     bool sendEvent(const std::string &event, const std::string &data) const;
     void finishEventStream() const;
-    bool eventStreamStarted() const { return streamStarted_; }
+    bool eventStreamStarted() const
+    {
+        return streamStarted_;
+    }
 
     // 将响应数据转换成HTTP报文
     void appendToBuffer(muduo::net::Buffer *output, bool headersOnly = false) const;
 
-  private:
+private:
     void appendStatusAndHeaders(muduo::net::Buffer *output) const;
 
     EventSink sink_;

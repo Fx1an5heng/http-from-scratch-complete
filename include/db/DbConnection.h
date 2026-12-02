@@ -8,10 +8,9 @@
 
 namespace http::db
 {
-
 class DbConnection
 {
-  public:
+public:
     DbConnection(const std::string &host, const std::string &user, const std::string &password);
 
     ~DbConnection() = default;
@@ -37,8 +36,7 @@ class DbConnection
     // Lease 归还前检查和清理连接状态
     bool resetForReuse() noexcept;
 
-  private:
+private:
     std::unique_ptr<sql::Connection> conn_;
 };
-
 } // namespace http::db

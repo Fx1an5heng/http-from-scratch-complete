@@ -17,7 +17,10 @@ using app::ApiError;
 using app::Json;
 using Status = HttpResponse;
 
-ApiError invalidTool() { return ApiError(Status::k502BadGateway, "Invalid tool decision"); }
+ApiError invalidTool()
+{
+    return ApiError(Status::k502BadGateway, "Invalid tool decision");
+}
 
 Json localTime(const Json &args, const ModelCall &)
 {
@@ -64,17 +67,25 @@ HttpOptions withQuery(HttpOptions options, const std::string &query)
 
 Json findCity(const HttpOptions &geocoding, const Json &city, const ModelCall &call)
 {
-    if (!city.is_string() || geocoding.url.empty()) { throw invalidTool(); }
+    if (!city.is_string() || geocoding.url.empty())
+    {
+        throw invalidTool();
+    }
     const auto &name = city.get_ref<const std::string &>();
     if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos)
     {
         throw invalidTool();
     }
     std::unique_ptr<char, decltype(&curl_free)> encoded(
-        curl_easy_escape(nullptr, name.data(), static_cast<int>(name.size())), curl_free);
-    if (!encoded) { throw std::bad_alloc(); }
+        curl_easy_escape(nullptr, name.data(), static_cast<int>(name.size())), curl_free
+    );
+    if (!encoded)
+    {
+        throw std::bad_alloc();
+    }
     const auto data = getJson(
-        withQuery(geocoding, std::string("name=") + encoded.get() + "&count=1&language=zh"), call);
+        withQuery(geocoding, std::string("name=") + encoded.get() + "&count=1&language=zh"), call
+    );
     const auto results = data.find("results");
     if (results == data.end() || !results->is_array() || results->empty() ||
         !results->front().is_object())
@@ -87,10 +98,15 @@ Json findCity(const HttpOptions &geocoding, const Json &city, const ModelCall &c
 Json wttrWeather(const std::string &cityName, long timeoutMs, const ModelCall &call)
 {
     std::unique_ptr<char, decltype(&curl_free)> encoded(
-        curl_easy_escape(nullptr, cityName.data(), static_cast<int>(cityName.size())), curl_free);
-    if (!encoded) { throw std::bad_alloc(); }
+        curl_easy_escape(nullptr, cityName.data(), static_cast<int>(cityName.size())), curl_free
+    );
+    if (!encoded)
+    {
+        throw std::bad_alloc();
+    }
     const HttpOptions options{
-        "https://wttr.in/" + std::string(encoded.get()) + "?format=j1", "", timeoutMs};
+        "https://wttr.in/" + std::string(encoded.get()) + "?format=j1", "", timeoutMs
+    };
     const auto data = getJson(options, call);
     const auto conditions = data.find("current_condition");
     if (conditions == data.end() || !conditions->is_array() || conditions->empty() ||
@@ -101,40 +117,55 @@ Json wttrWeather(const std::string &cityName, long timeoutMs, const ModelCall &c
     const auto &cc = conditions->front();
     Json weatherObj = Json::object();
     for (const char *key :
-        {"temp_C", "FeelsLikeC", "humidity", "windspeedKmph", "observation_time"})
+         {"temp_C", "FeelsLikeC", "humidity", "windspeedKmph", "observation_time"})
     {
         const auto it = cc.find(key);
-        if (it != cc.end() && it->is_string()) { weatherObj[key] = *it; }
+        if (it != cc.end() && it->is_string())
+        {
+            weatherObj[key] = *it;
+        }
     }
     const auto desc = cc.find("weatherDesc");
     if (desc != cc.end() && desc->is_array() && !desc->empty() && desc->front().is_object())
     {
         const auto val = desc->front().find("value");
-        if (val != desc->front().end() && val->is_string()) { weatherObj["condition"] = *val; }
+        if (val != desc->front().end() && val->is_string())
+        {
+            weatherObj["condition"] = *val;
+        }
     }
     return {
         {"city", cityName},
         {"source", "wttr.in"},
         {"weather", std::move(weatherObj)},
         {"units",
-            {{"temp_C", "°C"}, {"FeelsLikeC", "°C"}, {"windspeedKmph", "km/h"}, {"humidity", "%"}}},
+         {{"temp_C", "°C"}, {"FeelsLikeC", "°C"}, {"windspeedKmph", "km/h"}, {"humidity", "%"}}},
     };
 }
 
-Json weather(const HttpOptions &forecast, const HttpOptions &geocoding, const Json &args,
-    const ModelCall &call)
+Json weather(
+    const HttpOptions &forecast,
+    const HttpOptions &geocoding,
+    const Json &args,
+    const ModelCall &call
+)
 {
     const auto city = args.find("city");
     const bool allowWttrFallback = city != args.end() && city->is_string() &&
-                                   forecast.url.compare(0, 27, "https://api.open-meteo.com/") == 0;
+        forecast.url.compare(0, 27, "https://api.open-meteo.com/") == 0;
     try
     {
         const auto point = city == args.end() ? args : findCity(geocoding, *city, call);
         const auto [lat, lon] = coordinates(point);
         auto options = withQuery(
-            forecast, "latitude=" + std::to_string(lat) + "&longitude=" + std::to_string(lon) +
-                          "&current=temperature_2m,wind_speed_10m,weather_code");
-        if (allowWttrFallback) { options.timeoutMs = std::min(options.timeoutMs, 2500L); }
+            forecast,
+            "latitude=" + std::to_string(lat) + "&longitude=" + std::to_string(lon) +
+                "&current=temperature_2m,wind_speed_10m,weather_code"
+        );
+        if (allowWttrFallback)
+        {
+            options.timeoutMs = std::min(options.timeoutMs, 2500L);
+        }
         const auto result = getJson(options, call);
         const auto current = result.find("current");
         if (current == result.end() || !current->is_object() || current->dump().size() > 2048)
@@ -147,12 +178,18 @@ Json weather(const HttpOptions &forecast, const HttpOptions &geocoding, const Js
         {
             report["units"] = *units;
         }
-        if (city != args.end()) { report["city"] = *city; }
+        if (city != args.end())
+        {
+            report["city"] = *city;
+        }
         return report;
     }
     catch (const ApiError &)
     {
-        if (!allowWttrFallback || call.isCancelled()) { throw; }
+        if (!allowWttrFallback || call.isCancelled())
+        {
+            throw;
+        }
         const auto &name = city->get_ref<const std::string &>();
         if (name.size() < 2 || name.size() > 100 || name.find('\0') != std::string::npos)
         {
@@ -187,18 +224,30 @@ std::string ToolRegistry::prompt() const
 
 Json ToolRegistry::execute(const Json &choice, const ModelCall &call) const
 {
-    if (!choice.is_object()) { throw invalidTool(); }
+    if (!choice.is_object())
+    {
+        throw invalidTool();
+    }
     const auto name = choice.find("tool");
-    if (name == choice.end() || !name->is_string()) { throw invalidTool(); }
-    if (*name == "none") { return nullptr; }
+    if (name == choice.end() || !name->is_string())
+    {
+        throw invalidTool();
+    }
+    if (*name == "none")
+    {
+        return nullptr;
+    }
     const auto args = choice.find("args");
     const auto tool = tools_.find(name->get_ref<const std::string &>());
-    if (tool == tools_.end() || args == choice.end() || !args->is_object()) { throw invalidTool(); }
+    if (tool == tools_.end() || args == choice.end() || !args->is_object())
+    {
+        throw invalidTool();
+    }
     return tool->second.handler(*args, call);
 }
 
-ToolRegistry makeStudyTools(
-    bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding)
+ToolRegistry
+makeStudyTools(bool timeEnabled, const HttpOptions &forecast, const HttpOptions &geocoding)
 {
     ToolRegistry tools;
     if (timeEnabled)
@@ -208,13 +257,19 @@ ToolRegistry makeStudyTools(
     if (!forecast.url.empty())
     {
         validateHttpOptions(forecast);
-        if (!geocoding.url.empty()) { validateHttpOptions(geocoding); }
+        if (!geocoding.url.empty())
+        {
+            validateHttpOptions(geocoding);
+        }
         const auto args = geocoding.url.empty()
-                              ? "数字 latitude 和 longitude。"
-                              : "优先用字符串 city，必要时可用数字 latitude 和 longitude。";
-        tools.add("get_weather", args,
+            ? "数字 latitude 和 longitude。"
+            : "优先用字符串 city，必要时可用数字 latitude 和 longitude。";
+        tools.add(
+            "get_weather",
+            args,
             [forecast, geocoding](const Json &arguments, const ModelCall &call)
-            { return weather(forecast, geocoding, arguments, call); });
+            { return weather(forecast, geocoding, arguments, call); }
+        );
     }
     return tools;
 }

@@ -9,10 +9,9 @@
 
 namespace http
 {
-
 class HttpContext
 {
-  public:
+public:
     static constexpr std::size_t kMaxRequestLineBytes = 8 * 1024;
 
     static constexpr std::size_t kMaxHeaderBytes = 32 * 1024;
@@ -47,22 +46,43 @@ class HttpContext
     bool parseRequest(muduo::net::Buffer *buf);
 
     // 是否已经解析完整
-    bool gotAll() const { return state_ == kGotAll; }
+    bool gotAll() const
+    {
+        return state_ == kGotAll;
+    }
 
     // 获取解析出来的请求对象
-    const HttpRequest &request() const { return request_; }
+    const HttpRequest &request() const
+    {
+        return request_;
+    }
 
-    HttpRequest takeRequest() { return std::move(request_); }
+    HttpRequest takeRequest()
+    {
+        return std::move(request_);
+    }
 
-    bool takeContinueRequest() noexcept { return std::exchange(sendContinue_, false); }
+    bool takeContinueRequest() noexcept
+    {
+        return std::exchange(sendContinue_, false);
+    }
 
-    bool finished() const noexcept { return finished_; }
+    bool finished() const noexcept
+    {
+        return finished_;
+    }
 
-    void markFinished() noexcept { finished_ = true; }
+    void markFinished() noexcept
+    {
+        finished_ = true;
+    }
 
-    ParseError parseError() const noexcept { return error_; }
+    ParseError parseError() const noexcept
+    {
+        return error_;
+    }
 
-  private:
+private:
     // 解析HTTP请求行
     bool processRequestLine(const char *begin, const char *end);
 
@@ -73,7 +93,6 @@ class HttpContext
     bool fail(ParseError error) noexcept
     {
         error_ = error;
-
         return false;
     }
 

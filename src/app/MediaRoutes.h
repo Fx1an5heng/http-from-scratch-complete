@@ -20,7 +20,12 @@ class Client;
 
 namespace http::app
 {
-bool registerMediaRoutes(HttpServer &server, db::DbConnectionPool &pool,
-    media::ImageClassifier *image, media::SpeechClient *speech,
-    const redis::Client *redis = nullptr, unsigned dailyTtsLimit = 0);
+bool registerMediaRoutes(
+    HttpServer &server,
+    db::DbConnectionPool &pool,
+    media::ImageClassifier *image,
+    media::SpeechClient *speech,
+    const redis::Client *redis = nullptr,
+    unsigned dailyTtsLimit = 0
+);
 }

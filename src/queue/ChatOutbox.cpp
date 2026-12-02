@@ -27,36 +27,59 @@ using namespace std::chrono_literals;
 
 void require(amqp_rpc_reply_t reply)
 {
-    if (reply.reply_type != AMQP_RESPONSE_NORMAL) { throw std::runtime_error("AMQP RPC failed"); }
+    if (reply.reply_type != AMQP_RESPONSE_NORMAL)
+    {
+        throw std::runtime_error("AMQP RPC failed");
+    }
 }
 
 void require(int status)
 {
-    if (status != AMQP_STATUS_OK) { throw std::runtime_error("AMQP transfer failed"); }
+    if (status != AMQP_STATUS_OK)
+    {
+        throw std::runtime_error("AMQP transfer failed");
+    }
 }
 
 struct Disconnect
 {
     void operator()(amqp_connection_state_t state) const noexcept
-    { amqp_destroy_connection(state); }
+    {
+        amqp_destroy_connection(state);
+    }
 };
 
 class Broker
 {
-  public:
+public:
     explicit Broker(const Config &config)
-        : state_(amqp_new_connection()), queueName_(config.queue),
+        : state_(amqp_new_connection()),
+          queueName_(config.queue),
           queue_(amqp_cstring_bytes(queueName_.c_str()))
     {
-        if (!state_) { throw std::bad_alloc(); }
+        if (!state_)
+        {
+            throw std::bad_alloc();
+        }
         auto *socket = amqp_tcp_socket_new(state_.get());
-        if (!socket) { throw std::bad_alloc(); }
+        if (!socket)
+        {
+            throw std::bad_alloc();
+        }
         const timeval timeout{2, 0};
         require(amqp_set_handshake_timeout(state_.get(), &timeout));
         require(amqp_set_rpc_timeout(state_.get(), &timeout));
         require(amqp_socket_open_noblock(socket, config.host.c_str(), config.port, &timeout));
-        require(amqp_login(state_.get(), config.virtualHost.c_str(), 0, 65536, 10,
-            AMQP_SASL_METHOD_PLAIN, config.user.c_str(), config.password.c_str()));
+        require(amqp_login(
+            state_.get(),
+            config.virtualHost.c_str(),
+            0,
+            65536,
+            10,
+            AMQP_SASL_METHOD_PLAIN,
+            config.user.c_str(),
+            config.password.c_str()
+        ));
         amqp_channel_open(state_.get(), channel_);
         require(amqp_get_rpc_reply(state_.get()));
         amqp_queue_declare(state_.get(), channel_, queue_, 0, 1, 0, 0, amqp_empty_table);
@@ -66,7 +89,8 @@ class Broker
         amqp_basic_qos(state_.get(), channel_, 0, 1, 0);
         require(amqp_get_rpc_reply(state_.get()));
         amqp_basic_consume(
-            state_.get(), channel_, queue_, amqp_empty_bytes, 0, 0, 0, amqp_empty_table);
+            state_.get(), channel_, queue_, amqp_empty_bytes, 0, 0, 0, amqp_empty_table
+        );
         require(amqp_get_rpc_reply(state_.get()));
     }
 
@@ -77,8 +101,16 @@ class Broker
         attributes._flags = AMQP_BASIC_DELIVERY_MODE_FLAG | AMQP_BASIC_CONTENT_TYPE_FLAG;
         attributes.delivery_mode = 2;
         attributes.content_type = amqp_cstring_bytes("text/plain");
-        require(amqp_basic_publish(state_.get(), channel_, amqp_empty_bytes, queue_, 1, 0,
-            &attributes, amqp_cstring_bytes(body.c_str())));
+        require(amqp_basic_publish(
+            state_.get(),
+            channel_,
+            amqp_empty_bytes,
+            queue_,
+            1,
+            0,
+            &attributes,
+            amqp_cstring_bytes(body.c_str())
+        ));
     }
 
     bool quarantineOrReceive(db::DbConnectionPool &pool, bool &confirmed) const
@@ -89,7 +121,10 @@ class Broker
         constexpr timeval timeout{0, 200000};
         amqp_frame_t frame{};
         auto status = amqp_simple_wait_frame_noblock(state_.get(), &frame, &timeout);
-        if (status == AMQP_STATUS_TIMEOUT) { return false; }
+        if (status == AMQP_STATUS_TIMEOUT)
+        {
+            return false;
+        }
         require(status);
         if (frame.frame_type != AMQP_FRAME_METHOD || frame.channel != channel_)
         {
@@ -104,7 +139,6 @@ class Broker
         {
             throw std::runtime_error("AMQP publish was rejected or channel was closed");
         }
-
         const auto tag =
             static_cast<const amqp_basic_deliver_t *>(frame.payload.method.decoded)->delivery_tag;
         amqp_message_t message{};
@@ -131,14 +165,18 @@ class Broker
         return false;
     }
 
-  private:
+private:
     void quarantine(db::DbConnectionPool &pool, std::size_t length) const
     {
         auto lease = pool.acquireFor(500ms);
-        if (!lease) { throw std::runtime_error("No SQL connection for MQ quarantine"); }
-        auto store =
-            lease->prepare("INSERT INTO ai_study.chat_outbox_quarantine "
-                           "(queue_name, payload_bytes, reason) VALUES (?, ?, 'invalid-event-id')");
+        if (!lease)
+        {
+            throw std::runtime_error("No SQL connection for MQ quarantine");
+        }
+        auto store = lease->prepare(
+            "INSERT INTO ai_study.chat_outbox_quarantine "
+            "(queue_name, payload_bytes, reason) VALUES (?, ?, 'invalid-event-id')"
+        );
         store->setString(1, queueName_);
         store->setUInt64(2, length);
         if (store->executeUpdate() != 1)
@@ -150,11 +188,15 @@ class Broker
     static void transfer(db::DbConnectionPool &pool, std::uint64_t id)
     {
         auto lease = pool.acquireFor(500ms);
-        if (!lease) { throw std::runtime_error("No SQL connection for MQ delivery"); }
+        if (!lease)
+        {
+            throw std::runtime_error("No SQL connection for MQ delivery");
+        }
         lease->beginTransaction();
         {
             auto lock = lease->prepare(
-                "SELECT event_id FROM ai_study.chat_outbox WHERE event_id = ? FOR UPDATE");
+                "SELECT event_id FROM ai_study.chat_outbox WHERE event_id = ? FOR UPDATE"
+            );
             lock->setUInt64(1, id);
             std::unique_ptr<sql::ResultSet> present(lock->executeQuery());
             if (!present->next())
@@ -165,10 +207,12 @@ class Broker
                 return;
             }
         }
-        auto insert = lease->prepare("INSERT INTO ai_study.chat_messages "
-                                     "(conversation_id, seq_no, role, content) "
-                                     "SELECT conversation_id, seq_no, role, content FROM "
-                                     "ai_study.chat_outbox WHERE event_id = ?");
+        auto insert = lease->prepare(
+            "INSERT INTO ai_study.chat_messages "
+            "(conversation_id, seq_no, role, content) "
+            "SELECT conversation_id, seq_no, role, content FROM "
+            "ai_study.chat_outbox WHERE event_id = ?"
+        );
         insert->setUInt64(1, id);
         if (insert->executeUpdate() != 1)
         {
@@ -176,7 +220,10 @@ class Broker
         }
         auto erase = lease->prepare("DELETE FROM ai_study.chat_outbox WHERE event_id = ?");
         erase->setUInt64(1, id);
-        if (erase->executeUpdate() != 1) { throw std::runtime_error("Outbox row disappeared"); }
+        if (erase->executeUpdate() != 1)
+        {
+            throw std::runtime_error("Outbox row disappeared");
+        }
         lease->commitTransaction();
     }
 
@@ -189,22 +236,33 @@ class Broker
 std::optional<std::uint64_t> nextEvent(db::DbConnectionPool &pool)
 {
     auto lease = pool.acquireFor(500ms);
-    if (!lease) { return {}; }
-    auto query =
-        lease->prepare("SELECT event_id FROM ai_study.chat_outbox "
-                       "WHERE available_at <= CURRENT_TIMESTAMP ORDER BY event_id LIMIT 1");
+    if (!lease)
+    {
+        return {};
+    }
+    auto query = lease->prepare(
+        "SELECT event_id FROM ai_study.chat_outbox "
+        "WHERE available_at <= CURRENT_TIMESTAMP ORDER BY event_id LIMIT 1"
+    );
     std::unique_ptr<sql::ResultSet> row(query->executeQuery());
-    if (!row->next()) { return {}; }
+    if (!row->next())
+    {
+        return {};
+    }
     return row->getUInt64(1);
 }
 
 void defer(db::DbConnectionPool &pool, std::uint64_t id)
 {
     auto lease = pool.acquireFor(500ms);
-    if (!lease) { return; }
+    if (!lease)
+    {
+        return;
+    }
     auto update = lease->prepare(
         "UPDATE ai_study.chat_outbox "
-        "SET available_at = CURRENT_TIMESTAMP + INTERVAL 10 SECOND WHERE event_id = ?");
+        "SET available_at = CURRENT_TIMESTAMP + INTERVAL 10 SECOND WHERE event_id = ?"
+    );
     update->setUInt64(1, id);
     update->executeUpdate();
 }
@@ -232,15 +290,17 @@ ChatOutbox::~ChatOutbox()
         stopping_ = true;
     }
     changed_.notify_all();
-    if (worker_.joinable()) { worker_.join(); }
+    if (worker_.joinable())
+    {
+        worker_.join();
+    }
 }
 
 std::string ChatOutbox::metrics() const
 {
     std::string result = "study_mq_errors_total " +
-                         std::to_string(errors_.load(std::memory_order_relaxed)) +
-                         "\nstudy_mq_quarantined_total " +
-                         std::to_string(quarantined_.load(std::memory_order_relaxed)) + "\n";
+        std::to_string(errors_.load(std::memory_order_relaxed)) + "\nstudy_mq_quarantined_total " +
+        std::to_string(quarantined_.load(std::memory_order_relaxed)) + "\n";
     try
     {
         if (auto lease = pool_.acquireFor(50ms))
@@ -281,7 +341,10 @@ void ChatOutbox::run()
                     LOG_WARN << "Invalid RabbitMQ event archived";
                 }
             };
-            if (recovering) { LOG_INFO << "RabbitMQ outbox connected"; }
+            if (recovering)
+            {
+                LOG_INFO << "RabbitMQ outbox connected";
+            }
             recovering = false;
             while (!stopping())
             {

@@ -11,11 +11,11 @@ namespace http::media
 {
 class ImageClassifier
 {
-  public:
+public:
     ImageClassifier(const std::string &model, const std::string &labelFile);
     nlohmann::json classify(const std::string &image);
 
-  private:
+private:
     Ort::Env environment_;
     Ort::Session session_;
     std::string inputName_;

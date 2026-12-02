@@ -15,23 +15,29 @@ class Acceptor;
 
 namespace http
 {
-
 // 接收连接在主循环，连接的 Channel 和收发始终在它自己的 I/O 循环。
 class HttpTcpListener
 {
-  public:
-    HttpTcpListener(muduo::net::EventLoop *acceptLoop, const muduo::net::InetAddress &address,
-        const std::string &name);
+public:
+    HttpTcpListener(
+        muduo::net::EventLoop *acceptLoop,
+        const muduo::net::InetAddress &address,
+        const std::string &name
+    );
     ~HttpTcpListener();
 
-    void start(int ioThreads, std::size_t maxConnections,
-        muduo::net::ConnectionCallback onConnection, muduo::net::MessageCallback onMessage,
-        muduo::net::WriteCompleteCallback onWriteComplete);
+    void start(
+        int ioThreads,
+        std::size_t maxConnections,
+        muduo::net::ConnectionCallback onConnection,
+        muduo::net::MessageCallback onMessage,
+        muduo::net::WriteCompleteCallback onWriteComplete
+    );
     void stopAccepting();
     void closeConnections();
     std::size_t connectionCount() const;
 
-  private:
+private:
     struct Connections;
 
     void accept(int fd, const muduo::net::InetAddress &peer);
@@ -48,5 +54,4 @@ class HttpTcpListener
     std::size_t nextId_ = 0;
     muduo::net::EventLoopThreadPool ioPool_;
 };
-
 } // namespace http

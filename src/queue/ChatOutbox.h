@@ -26,14 +26,14 @@ struct Config
 
 class ChatOutbox
 {
-  public:
+public:
     ChatOutbox(db::DbConnectionPool &pool, Config config);
     ~ChatOutbox();
 
     void start();
     std::string metrics() const;
 
-  private:
+private:
     void run();
 
     db::DbConnectionPool &pool_;

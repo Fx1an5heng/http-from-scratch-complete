@@ -11,93 +11,107 @@
 
 namespace http
 {
-
 namespace
 {
-
 bool validHost(std::string_view value)
 {
-    if (value.empty()) { return false; }
-
+    if (value.empty())
+    {
+        return false;
+    }
     std::string_view port;
-
     if (value.front() == '[')
     {
         auto end = value.find(']');
-
-        if (end == std::string_view::npos) { return false; }
-
+        if (end == std::string_view::npos)
+        {
+            return false;
+        }
         std::string address(value.substr(1, end - 1));
-
         in6_addr binary{};
-
-        if (inet_pton(AF_INET6, address.c_str(), &binary) != 1) { return false; }
-
+        if (inet_pton(AF_INET6, address.c_str(), &binary) != 1)
+        {
+            return false;
+        }
         auto rest = value.substr(end + 1);
-
-        if (rest.empty()) { return true; }
-
-        if (rest.front() != ':') { return false; }
-
+        if (rest.empty())
+        {
+            return true;
+        }
+        if (rest.front() != ':')
+        {
+            return false;
+        }
         port = rest.substr(1);
     }
     else
     {
         auto colon = value.find(':');
-
         auto host = value.substr(0, colon);
-
-        if (host.empty()) { return false; }
-
+        if (host.empty())
+        {
+            return false;
+        }
         for (unsigned char c : host)
         {
             const bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
-                               (c >= '0' && c <= '9') || c == '.' || c == '-';
-
-            if (!valid) { return false; }
+                (c >= '0' && c <= '9') || c == '.' || c == '-';
+            if (!valid)
+            {
+                return false;
+            }
         }
 
         // 按当前项目支持的 DNS 名称规则检查。
-        if (host.back() == '.') { host.remove_suffix(1); }
-
-        if (host.empty() || host.size() > 253) { return false; }
-
+        if (host.back() == '.')
+        {
+            host.remove_suffix(1);
+        }
+        if (host.empty() || host.size() > 253)
+        {
+            return false;
+        }
         while (!host.empty())
         {
             auto dot = host.find('.');
             auto label = host.substr(0, dot);
-
             if (label.empty() || label.size() > 63 || label.front() == '-' || label.back() == '-')
             {
                 return false;
             }
-
-            if (dot == std::string_view::npos) { break; }
-
+            if (dot == std::string_view::npos)
+            {
+                break;
+            }
             host.remove_prefix(dot + 1);
-
-            if (host.empty()) { return false; }
+            if (host.empty())
+            {
+                return false;
+            }
         }
-
-        if (colon == std::string_view::npos) { return true; }
-
+        if (colon == std::string_view::npos)
+        {
+            return true;
+        }
         port = value.substr(colon + 1);
     }
-
-    if (port.empty()) { return false; }
-
+    if (port.empty())
+    {
+        return false;
+    }
     unsigned int number = 0;
-
     auto result = std::from_chars(port.data(), port.data() + port.size(), number);
-
     return result.ec == std::errc{} && result.ptr == port.data() + port.size() && number > 0 &&
-           number <= 65535;
+        number <= 65535;
 }
 
 std::string_view trim(std::string_view value)
 {
     const auto first = value.find_first_not_of(" \t");
-    if (first == std::string_view::npos) { return {}; }
+    if (first == std::string_view::npos)
+    {
+        return {};
+    }
     return value.substr(first, value.find_last_not_of(" \t") - first + 1);
 }
 
@@ -115,38 +129,58 @@ std::string_view takeToken(std::string_view &input)
 
 bool takeExtensionValue(std::string_view &input)
 {
-    if (input.empty() || input.front() != '"') { return !takeToken(input).empty(); }
+    if (input.empty() || input.front() != '"')
+    {
+        return !takeToken(input).empty();
+    }
     input.remove_prefix(1);
     while (!input.empty())
     {
         const char c = input.front();
         input.remove_prefix(1);
-        if (c == '"') { return true; }
-        if (c == '\\' && !input.empty()) { input.remove_prefix(1); }
+        if (c == '"')
+        {
+            return true;
+        }
+        if (c == '\\' && !input.empty())
+        {
+            input.remove_prefix(1);
+        }
     }
     return false;
 }
 
 bool validChunkExtensions(std::string_view input)
 {
-    if (!field::validValue(input)) { return false; }
+    if (!field::validValue(input))
+    {
+        return false;
+    }
     input = trim(input);
     while (!input.empty())
     {
-        if (input.front() != ';') { return false; }
+        if (input.front() != ';')
+        {
+            return false;
+        }
         input = trim(input.substr(1));
-        if (takeToken(input).empty()) { return false; }
+        if (takeToken(input).empty())
+        {
+            return false;
+        }
         input = trim(input);
         if (!input.empty() && input.front() == '=')
         {
             input = trim(input.substr(1));
-            if (!takeExtensionValue(input)) { return false; }
+            if (!takeExtensionValue(input))
+            {
+                return false;
+            }
             input = trim(input);
         }
     }
     return true;
 }
-
 } // namespace
 
 bool HttpContext::finishHeaders()
@@ -157,7 +191,6 @@ bool HttpContext::finishHeaders()
     {
         return fail(ParseError::kBadRequest);
     }
-
     const bool hasLength = request_.hasHeader("Content-Length");
     if (request_.hasHeader("Transfer-Encoding"))
     {
@@ -181,11 +214,13 @@ bool HttpContext::finishHeaders()
                 return fail(ParseError::kBadRequest);
             }
         }
-        if (length > kMaxBodyBytes) { return fail(ParseError::kBodyTooLarge); }
+        if (length > kMaxBodyBytes)
+        {
+            return fail(ParseError::kBodyTooLarge);
+        }
         request_.setContentLength(length);
         state_ = length == 0 ? kGotAll : kExpectBody;
     }
-
     if (request_.hasHeader("Expect"))
     {
         if (!http11 || field::lowerName(request_.getHeader("Expect")) != "100-continue")
@@ -201,11 +236,17 @@ bool HttpContext::readChunkSize(std::string_view line)
 {
     const auto extension = line.find_first_of(" \t;");
     const auto digits = line.substr(0, extension);
-    if (digits.empty()) { return fail(ParseError::kBadRequest); }
+    if (digits.empty())
+    {
+        return fail(ParseError::kBadRequest);
+    }
     const auto end = digits.data() + digits.size();
     std::size_t size = 0;
     const auto result = std::from_chars(digits.data(), end, size, 16);
-    if (result.ptr != end) { return fail(ParseError::kBadRequest); }
+    if (result.ptr != end)
+    {
+        return fail(ParseError::kBadRequest);
+    }
     if (result.ec == std::errc::result_out_of_range || size > kMaxBodyBytes - decodedBody_.size())
     {
         return fail(ParseError::kBodyTooLarge);
@@ -229,7 +270,6 @@ bool HttpContext::readTrailer(std::string_view line)
         state_ = kGotAll;
         return true;
     }
-
     const auto colon = line.find(':');
     const auto name = line.substr(0, colon);
     if (colon == std::string_view::npos || !field::validName(name) ||
@@ -253,33 +293,42 @@ bool HttpContext::readTrailer(std::string_view line)
 
 bool HttpContext::parseRequest(muduo::net::Buffer *buf)
 {
-    if (error_ != ParseError::kNone) { return false; }
-
+    if (error_ != ParseError::kNone)
+    {
+        return false;
+    }
     while (state_ != kGotAll)
     {
         if (state_ == kExpectBody)
         {
             const auto length = request_.contentLength();
-            if (buf->readableBytes() < length) { return true; }
+            if (buf->readableBytes() < length)
+            {
+                return true;
+            }
             request_.setBody(buf->retrieveAsString(length));
             state_ = kGotAll;
             continue;
         }
-
         if (state_ == kExpectChunkData)
         {
             const auto available = std::min(chunkRemaining_, buf->readableBytes());
             decodedBody_.append(buf->peek(), available);
             buf->retrieve(available);
             chunkRemaining_ -= available;
-            if (chunkRemaining_ != 0) { return true; }
+            if (chunkRemaining_ != 0)
+            {
+                return true;
+            }
             state_ = kExpectChunkEnd;
             continue;
         }
-
         if (state_ == kExpectChunkEnd)
         {
-            if (buf->readableBytes() < 2) { return true; }
+            if (buf->readableBytes() < 2)
+            {
+                return true;
+            }
             if (std::string_view(buf->peek(), 2) != "\r\n")
             {
                 return fail(ParseError::kBadRequest);
@@ -293,65 +342,84 @@ bool HttpContext::parseRequest(muduo::net::Buffer *buf)
             state_ = kExpectChunkSize;
             continue;
         }
-
         const bool requestLine = state_ == kExpectRequestLine;
         const bool chunkLine = state_ == kExpectChunkSize || state_ == kExpectTrailers;
         const auto remaining = requestLine
-                                   ? kMaxRequestLineBytes
-                                   : (chunkLine ? kMaxChunkMetadataBytes - chunkMetadataBytes_
-                                                : kMaxHeaderBytes - headerBytes_);
+            ? kMaxRequestLineBytes
+            : (chunkLine ? kMaxChunkMetadataBytes - chunkMetadataBytes_
+                         : kMaxHeaderBytes - headerBytes_);
         const auto tooLarge =
             requestLine ? ParseError::kRequestLineTooLong : ParseError::kHeadersTooLarge;
-        if (remaining < 2) { return fail(tooLarge); }
-
+        if (remaining < 2)
+        {
+            return fail(tooLarge);
+        }
         const char *crlf = buf->findCRLF();
         if (!crlf)
         {
-            if (buf->readableBytes() >= remaining) { return fail(tooLarge); }
+            if (buf->readableBytes() >= remaining)
+            {
+                return fail(tooLarge);
+            }
             return true;
         }
         const char *begin = buf->peek();
         const std::string_view line(begin, static_cast<std::size_t>(crlf - begin));
         const auto wireBytes = line.size() + 2;
-        if (wireBytes > remaining) { return fail(tooLarge); }
-
+        if (wireBytes > remaining)
+        {
+            return fail(tooLarge);
+        }
         switch (state_)
         {
-        case kExpectRequestLine:
-            if (!processRequestLine(begin, crlf)) { return fail(ParseError::kBadRequest); }
-            state_ = kExpectHeaders;
-            break;
-        case kExpectHeaders:
-            if (line.empty())
-            {
-                if (!finishHeaders()) { return false; }
-            }
-            else
-            {
-                const auto colon = line.find(':');
-                if (colon == std::string_view::npos ||
-                    !request_.addHeader(std::string(line.substr(0, colon)),
-                        std::string(trim(line.substr(colon + 1)))))
+            case kExpectRequestLine:
+                if (!processRequestLine(begin, crlf))
                 {
                     return fail(ParseError::kBadRequest);
                 }
-            }
-            headerBytes_ += wireBytes;
-            break;
-        case kExpectChunkSize:
-            if (!readChunkSize(line)) { return false; }
-            chunkMetadataBytes_ += wireBytes;
-            break;
-        case kExpectTrailers:
-            if (!readTrailer(line)) { return false; }
-            chunkMetadataBytes_ += wireBytes;
-            break;
-        default:
-            return fail(ParseError::kBadRequest);
+                state_ = kExpectHeaders;
+                break;
+            case kExpectHeaders:
+                if (line.empty())
+                {
+                    if (!finishHeaders())
+                    {
+                        return false;
+                    }
+                }
+                else
+                {
+                    const auto colon = line.find(':');
+                    if (colon == std::string_view::npos ||
+                        !request_.addHeader(
+                            std::string(line.substr(0, colon)),
+                            std::string(trim(line.substr(colon + 1)))
+                        ))
+                    {
+                        return fail(ParseError::kBadRequest);
+                    }
+                }
+                headerBytes_ += wireBytes;
+                break;
+            case kExpectChunkSize:
+                if (!readChunkSize(line))
+                {
+                    return false;
+                }
+                chunkMetadataBytes_ += wireBytes;
+                break;
+            case kExpectTrailers:
+                if (!readTrailer(line))
+                {
+                    return false;
+                }
+                chunkMetadataBytes_ += wireBytes;
+                break;
+            default:
+                return fail(ParseError::kBadRequest);
         }
         buf->retrieveUntil(crlf + 2);
     }
-
     return true;
 }
 
@@ -359,41 +427,50 @@ bool HttpContext::processRequestLine(const char *begin, const char *end)
 {
     // 1. 找第一个空格，提取请求方法
     const char *space1 = std::find(begin, end, ' ');
-
-    if (space1 == end || !request_.setMethod(begin, space1)) { return false; }
+    if (space1 == end || !request_.setMethod(begin, space1))
+    {
+        return false;
+    }
 
     // 2. 找第二个空格，确定请求目标范围
     const char *pathBegin = space1 + 1;
     const char *space2 = std::find(pathBegin, end, ' ');
-
-    if (space2 == end || pathBegin == space2) { return false; }
-
-    if (*pathBegin != '/') { return false; }
-
+    if (space2 == end || pathBegin == space2)
+    {
+        return false;
+    }
+    if (*pathBegin != '/')
+    {
+        return false;
+    }
     for (const char *p = pathBegin; p != space2; ++p)
     {
         const unsigned char c = static_cast<unsigned char>(*p);
-
-        if (c <= 32 || c >= 127 || c == '#' || c == '\\') { return false; }
+        if (c <= 32 || c >= 127 || c == '#' || c == '\\')
+        {
+            return false;
+        }
     }
 
     // 3. 分离路径和查询参数
     const char *question = std::find(pathBegin, space2, '?');
-
-    if (question == pathBegin) { return false; }
-
+    if (question == pathBegin)
+    {
+        return false;
+    }
     request_.setPath(pathBegin, question);
-
-    if (question != space2) { request_.setQueryParameters(question + 1, space2); }
+    if (question != space2)
+    {
+        request_.setQueryParameters(question + 1, space2);
+    }
 
     // 4. 提取HTTP版本
     std::string version(space2 + 1, end);
-
-    if (version != "HTTP/1.1" && version != "HTTP/1.0") { return false; }
-
+    if (version != "HTTP/1.1" && version != "HTTP/1.0")
+    {
+        return false;
+    }
     request_.setVersion(version);
-
     return true;
 }
-
 } // namespace http

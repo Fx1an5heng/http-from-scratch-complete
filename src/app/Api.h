@@ -20,14 +20,17 @@ using Json = nlohmann::json;
 
 class ApiError : public std::runtime_error
 {
-  public:
+public:
     ApiError(HttpResponse::HttpStatusCode status, const std::string &message)
         : std::runtime_error(message), status_(status)
     {
     }
-    HttpResponse::HttpStatusCode status() const noexcept { return status_; }
+    HttpResponse::HttpStatusCode status() const noexcept
+    {
+        return status_;
+    }
 
-  private:
+private:
     HttpResponse::HttpStatusCode status_;
 };
 
@@ -72,7 +75,8 @@ inline std::string textField(const Json &data, const char *key, std::size_t min,
     if (value.size() < min || value.size() > max || value.find('\0') != std::string::npos)
     {
         throw ApiError(
-            HttpResponse::k400BadRequest, std::string("Invalid size or value for ") + key);
+            HttpResponse::k400BadRequest, std::string("Invalid size or value for ") + key
+        );
     }
     return value;
 }
@@ -92,7 +96,8 @@ inline HttpServer::HttpCallback api(HttpServer::HttpCallback handler)
             {
                 response->setStatusCode(error.status());
                 response->sendEvent(
-                    "error", Json{{"error", error.what()}, {"status", error.status()}}.dump());
+                    "error", Json{{"error", error.what()}, {"status", error.status()}}.dump()
+                );
             }
             else
             {
@@ -103,14 +108,19 @@ inline HttpServer::HttpCallback api(HttpServer::HttpCallback handler)
 }
 
 inline std::string authenticatedUser(
-    session::SessionManager &sessions, const HttpRequest &request, HttpResponse &response)
+    session::SessionManager &sessions, const HttpRequest &request, HttpResponse &response
+)
 {
     const auto identity = sessions.findSession(request, response);
     const auto user = identity ? identity->getValue("user_id") : std::nullopt;
-    if (!user) { throw ApiError(HttpResponse::k401Unauthorized, "Sign in required"); }
+    if (!user)
+    {
+        throw ApiError(HttpResponse::k401Unauthorized, "Sign in required");
+    }
     return *user;
 }
 
 bool registerAccountRoutes(
-    HttpServer &server, db::DbConnectionPool &pool, std::string inviteCode = {});
+    HttpServer &server, db::DbConnectionPool &pool, std::string inviteCode = {}
+);
 } // namespace http::app

@@ -7,24 +7,29 @@
 
 namespace http::middleware
 {
-
 bool MiddlewareChain::addMiddleware(std::shared_ptr<Middleware> middleware)
 {
-    if (!middleware) { return false; }
-
+    if (!middleware)
+    {
+        return false;
+    }
     middlewares_.push_back(std::move(middleware));
-
     return true;
 }
 
-void MiddlewareChain::execute(HttpRequest &request, HttpResponse &response, const Handler &handler,
-    const ErrorHandler &onError) const
+void MiddlewareChain::execute(
+    HttpRequest &request,
+    HttpResponse &response,
+    const Handler &handler,
+    const ErrorHandler &onError
+) const
 {
-    if (!handler) { throw std::invalid_argument("MiddlewareChain: empty handler"); }
-
+    if (!handler)
+    {
+        throw std::invalid_argument("MiddlewareChain: empty handler");
+    }
     std::size_t entered = 0;
     bool continueRequest = true;
-
     std::exception_ptr firstError;
 
     // 统一记录异常，并通知外部错误处理器
@@ -39,8 +44,10 @@ void MiddlewareChain::execute(HttpRequest &request, HttpResponse &response, cons
 
         // 保存第一次出现的异常
         firstError = error;
-
-        if (!onError) { return; }
+        if (!onError)
+        {
+            return;
+        }
 
         // 错误处理器自身也可能失败，必须保护
         try
@@ -63,17 +70,17 @@ void MiddlewareChain::execute(HttpRequest &request, HttpResponse &response, cons
         for (const auto &middleware : middlewares_)
         {
             bool allowed = middleware->before(request, response);
-
             ++entered;
-
             if (!allowed)
             {
                 continueRequest = false;
                 break;
             }
         }
-
-        if (continueRequest) { handler(request, response); }
+        if (continueRequest)
+        {
+            handler(request, response);
+        }
     }
     catch (...)
     {
@@ -84,7 +91,6 @@ void MiddlewareChain::execute(HttpRequest &request, HttpResponse &response, cons
     while (entered > 0)
     {
         --entered;
-
         try
         {
             middlewares_[entered]->after(request, response);
@@ -96,7 +102,9 @@ void MiddlewareChain::execute(HttpRequest &request, HttpResponse &response, cons
     }
 
     // 第三阶段：把最初的异常交给调用方
-    if (firstError) { std::rethrow_exception(firstError); }
+    if (firstError)
+    {
+        std::rethrow_exception(firstError);
+    }
 }
-
 } // namespace http::middleware

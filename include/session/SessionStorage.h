@@ -9,10 +9,9 @@
 
 namespace http::session
 {
-
 class SessionStorage
 {
-  public:
+public:
     virtual ~SessionStorage() = default;
 
     virtual void save(const std::shared_ptr<Session> &session) = 0;
@@ -26,7 +25,7 @@ class SessionStorage
 
 class MemorySessionStorage : public SessionStorage
 {
-  public:
+public:
     void save(const std::shared_ptr<Session> &session) override;
 
     std::shared_ptr<Session> load(const std::string &sessionId) override;
@@ -35,11 +34,10 @@ class MemorySessionStorage : public SessionStorage
 
     void remove(const std::string &sessionId) override;
 
-  private:
+private:
     std::mutex mutex_;
     std::chrono::steady_clock::time_point nextSweep_{};
 
     std::unordered_map<std::string, std::shared_ptr<Session>> sessions_;
 };
-
 } // namespace http::session

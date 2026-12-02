@@ -16,14 +16,14 @@ namespace http::app
 {
 class ShutdownSignals
 {
-  public:
+public:
     ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server);
     ~ShutdownSignals();
 
     ShutdownSignals(const ShutdownSignals &) = delete;
     ShutdownSignals &operator=(const ShutdownSignals &) = delete;
 
-  private:
+private:
     void onSignal();
     void pollDrain();
 

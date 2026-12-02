@@ -14,7 +14,6 @@
 
 namespace http
 {
-
 struct HttpTcpListener::Connections
 {
     std::mutex mutex;
@@ -22,10 +21,16 @@ struct HttpTcpListener::Connections
     std::unordered_map<std::string, muduo::net::TcpConnectionPtr> active;
 };
 
-HttpTcpListener::HttpTcpListener(muduo::net::EventLoop *acceptLoop,
-    const muduo::net::InetAddress &address, const std::string &name)
-    : acceptLoop_(acceptLoop), address_(address), name_(name),
-      connections_(std::make_shared<Connections>()), ioPool_(acceptLoop, name + "-io")
+HttpTcpListener::HttpTcpListener(
+    muduo::net::EventLoop *acceptLoop,
+    const muduo::net::InetAddress &address,
+    const std::string &name
+)
+    : acceptLoop_(acceptLoop),
+      address_(address),
+      name_(name),
+      connections_(std::make_shared<Connections>()),
+      ioPool_(acceptLoop, name + "-io")
 {
 }
 
@@ -38,17 +43,25 @@ HttpTcpListener::~HttpTcpListener()
     // ioPool_ 析构会在 HttpServer 仍然存活时 join 所有 I/O 线程。
 }
 
-void HttpTcpListener::start(int ioThreads, std::size_t maxConnections,
-    muduo::net::ConnectionCallback onConnection, muduo::net::MessageCallback onMessage,
-    muduo::net::WriteCompleteCallback onWriteComplete)
+void HttpTcpListener::start(
+    int ioThreads,
+    std::size_t maxConnections,
+    muduo::net::ConnectionCallback onConnection,
+    muduo::net::MessageCallback onMessage,
+    muduo::net::WriteCompleteCallback onWriteComplete
+)
 {
     acceptLoop_->assertInLoopThread();
     if (ioThreads <= 0 || maxConnections == 0)
     {
         throw std::invalid_argument(
-            "TCP listener requires at least one I/O thread and connection slot");
+            "TCP listener requires at least one I/O thread and connection slot"
+        );
     }
-    if (ioPool_.started()) { throw std::logic_error("TCP listener already started"); }
+    if (ioPool_.started())
+    {
+        throw std::logic_error("TCP listener already started");
+    }
     maxConnections_ = maxConnections;
     onConnection_ = std::move(onConnection);
     onMessage_ = std::move(onMessage);
@@ -56,8 +69,8 @@ void HttpTcpListener::start(int ioThreads, std::size_t maxConnections,
     ioPool_.setThreadNum(ioThreads);
     ioPool_.start({});
     acceptor_ = std::make_unique<muduo::net::Acceptor>(acceptLoop_, address_, false);
-    acceptor_->setNewConnectionCallback(
-        [this](int fd, const muduo::net::InetAddress &peer) { accept(fd, peer); });
+    acceptor_->setNewConnectionCallback([this](int fd, const muduo::net::InetAddress &peer)
+                                        { accept(fd, peer); });
     acceptor_->listen();
 }
 
@@ -69,11 +82,14 @@ void HttpTcpListener::accept(int fd, const muduo::net::InetAddress &peer)
         muduo::net::sockets::close(fd);
         return;
     }
-
     auto *owner = ioPool_.getNextLoop();
-    auto conn =
-        std::make_shared<muduo::net::TcpConnection>(owner, name_ + "#" + std::to_string(++nextId_),
-            fd, muduo::net::InetAddress(muduo::net::sockets::getLocalAddr(fd)), peer);
+    auto conn = std::make_shared<muduo::net::TcpConnection>(
+        owner,
+        name_ + "#" + std::to_string(++nextId_),
+        fd,
+        muduo::net::InetAddress(muduo::net::sockets::getLocalAddr(fd)),
+        peer
+    );
     conn->setConnectionCallback(onConnection_);
     conn->setMessageCallback(onMessage_);
     conn->setWriteCompleteCallback(onWriteComplete_);
@@ -94,9 +110,10 @@ void HttpTcpListener::accept(int fd, const muduo::net::InetAddress &peer)
                         }
                         connections->changed.notify_all();
                     }
-                });
-        });
-
+                }
+            );
+        }
+    );
     {
         std::lock_guard<std::mutex> lock(connections_->mutex);
         connections_->active.emplace(conn->name(), conn);
@@ -133,5 +150,4 @@ std::size_t HttpTcpListener::connectionCount() const
     std::lock_guard<std::mutex> lock(connections_->mutex);
     return connections_->active.size();
 }
-
 } // namespace http

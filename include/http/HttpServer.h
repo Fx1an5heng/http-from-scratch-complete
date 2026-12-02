@@ -26,17 +26,19 @@
 
 namespace http
 {
-
 class HttpTcpListener;
 class SslContext;
 
 class HttpServer
 {
-  public:
+public:
     using HttpCallback = std::function<void(const HttpRequest &, HttpResponse *)>;
 
-    HttpServer(muduo::net::EventLoop *loop, const muduo::net::InetAddress &listenAddr,
-        const std::string &name);
+    HttpServer(
+        muduo::net::EventLoop *loop,
+        const muduo::net::InetAddress &listenAddr,
+        const std::string &name
+    );
 
     ~HttpServer();
 
@@ -95,14 +97,18 @@ class HttpServer
     }
 
     bool addDynamicRoute(
-        HttpRequest::Method method, const std::string &pattern, const HttpCallback &callback)
+        HttpRequest::Method method, const std::string &pattern, const HttpCallback &callback
+    )
     {
         ensureConfigurable();
         return router_.registerDynamicCallback(method, pattern, callback);
     }
 
-    bool addDynamicRoute(HttpRequest::Method method, const std::string &pattern,
-        const router::Router::HandlerPtr &handler)
+    bool addDynamicRoute(
+        HttpRequest::Method method,
+        const std::string &pattern,
+        const router::Router::HandlerPtr &handler
+    )
     {
         ensureConfigurable();
         return router_.registerDynamicHandler(method, pattern, handler);
@@ -117,16 +123,23 @@ class HttpServer
     void setSessionManager(std::unique_ptr<session::SessionManager> manager)
     {
         ensureConfigurable();
-        if (!manager) { throw std::invalid_argument("SessionManager cannot be null"); }
-
-        if (sessionManager_) { throw std::logic_error("SessionManager already configured"); }
-
+        if (!manager)
+        {
+            throw std::invalid_argument("SessionManager cannot be null");
+        }
+        if (sessionManager_)
+        {
+            throw std::logic_error("SessionManager already configured");
+        }
         sessionManager_ = std::move(manager);
     }
 
-    session::SessionManager *getSessionManager() const noexcept { return sessionManager_.get(); }
+    session::SessionManager *getSessionManager() const noexcept
+    {
+        return sessionManager_.get();
+    }
 
-  private:
+private:
     void ensureConfigurable() const;
     void onConnection(const muduo::net::TcpConnectionPtr &conn);
 
@@ -135,28 +148,39 @@ class HttpServer
     bool sendBytes(const muduo::net::TcpConnectionPtr &conn, std::string_view bytes);
     void closeSocket(const muduo::net::TcpConnectionPtr &conn);
 
-    void queueForConnection(
-        const muduo::net::TcpConnectionPtr &conn, std::function<void()> callback);
+    void
+    queueForConnection(const muduo::net::TcpConnectionPtr &conn, std::function<void()> callback);
     void updatePendingWrite(const muduo::net::TcpConnectionPtr &conn);
 
-    void sendHttpResponse(const muduo::net::TcpConnectionPtr &conn, const HttpResponse &response,
-        bool headersOnly = false);
+    void sendHttpResponse(
+        const muduo::net::TcpConnectionPtr &conn,
+        const HttpResponse &response,
+        bool headersOnly = false
+    );
 
     void handleRequest(HttpRequest &request, HttpResponse *response);
 
-    void processRequestOnWorker(muduo::net::TcpConnectionPtr conn, HttpRequest request,
-        std::shared_ptr<std::atomic_bool> disconnected, bool keepAlive);
+    void processRequestOnWorker(
+        muduo::net::TcpConnectionPtr conn,
+        HttpRequest request,
+        std::shared_ptr<std::atomic_bool> disconnected,
+        bool keepAlive
+    );
 
     void sendWorkerResponse(
-        const muduo::net::TcpConnectionPtr &conn, HttpResponse &response, bool headersOnly);
+        const muduo::net::TcpConnectionPtr &conn, HttpResponse &response, bool headersOnly
+    );
 
     void armReceiveTimer(const muduo::net::TcpConnectionPtr &conn);
 
     void rejectReceiveTimeout(const muduo::net::TcpConnectionPtr &conn);
 
-    void sendRequestError(const muduo::net::TcpConnectionPtr &conn,
-        HttpResponse::HttpStatusCode status, const char *reason,
-        const HttpRequest *request = nullptr);
+    void sendRequestError(
+        const muduo::net::TcpConnectionPtr &conn,
+        HttpResponse::HttpStatusCode status,
+        const char *reason,
+        const HttpRequest *request = nullptr
+    );
 
     void onWorkerTaskFinished() noexcept;
 
@@ -192,5 +216,4 @@ class HttpServer
     std::unique_ptr<HttpTcpListener> listener_;
     muduo::ThreadPool workers_{"HttpWorkers"};
 };
-
 } // namespace http

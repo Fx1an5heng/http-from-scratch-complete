@@ -27,7 +27,9 @@ void wakeOnSignal(int) noexcept
     if (fd >= 0)
     {
         const std::uint64_t value = 1;
-        while (write(fd, &value, sizeof value) == -1 && errno == EINTR) {}
+        while (write(fd, &value, sizeof value) == -1 && errno == EINTR)
+        {
+        }
     }
     --activeSignalHandlers;
     errno = savedErrno;
@@ -38,15 +40,16 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
     : loop_(loop), server_(server)
 {
     fd_ = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
-    if (fd_ < 0) { throw std::system_error(errno, std::generic_category(), "eventfd"); }
-
+    if (fd_ < 0)
+    {
+        throw std::system_error(errno, std::generic_category(), "eventfd");
+    }
     int unused = -1;
     if (!signalFd.compare_exchange_strong(unused, fd_))
     {
         close(fd_);
         throw std::logic_error("Only one ShutdownSignals instance can own process signals");
     }
-
     struct sigaction action{};
     action.sa_handler = wakeOnSignal;
     action.sa_flags = SA_RESTART;
@@ -57,7 +60,10 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
     if (!terminateReady)
     {
         const int error = errno;
-        if (interruptReady) { sigaction(SIGINT, &originalInterrupt_, nullptr); }
+        if (interruptReady)
+        {
+            sigaction(SIGINT, &originalInterrupt_, nullptr);
+        }
         signalFd.store(-1);
         while (activeSignalHandlers.load() != 0)
         {
@@ -66,7 +72,6 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
         close(fd_);
         throw std::system_error(error, std::generic_category(), "sigaction");
     }
-
     try
     {
         channel_.emplace(&loop_, fd_);
@@ -89,7 +94,10 @@ ShutdownSignals::ShutdownSignals(muduo::net::EventLoop &loop, HttpServer &server
 
 ShutdownSignals::~ShutdownSignals()
 {
-    if (timer_) { loop_.cancel(*timer_); }
+    if (timer_)
+    {
+        loop_.cancel(*timer_);
+    }
     channel_->disableAll();
     channel_->remove();
     channel_.reset();
@@ -110,7 +118,10 @@ void ShutdownSignals::onSignal()
 {
     std::uint64_t count = 0;
     const auto size = read(fd_, &count, sizeof count);
-    if (size != sizeof count || timer_ || flushDeadline_) { return; }
+    if (size != sizeof count || timer_ || flushDeadline_)
+    {
+        return;
+    }
     server_.beginShutdown();
     pollDrain();
 }
@@ -143,7 +154,8 @@ void ShutdownSignals::pollDrain()
                     return;
                 }
                 timer_ = loop_.runAfter(0.02, [this] { pollDrain(); });
-            });
+            }
+        );
         return;
     }
     timer_ = loop_.runAfter(0.02, [this] { pollDrain(); });

@@ -24,14 +24,18 @@ namespace http::app
 {
 namespace
 {
-
 muduo::net::InetAddress makeListenAddress(const Settings &config)
 {
-    if (config.bind == "127.0.0.1") { return muduo::net::InetAddress(config.port, true); }
-    if (config.bind == "0.0.0.0") { return muduo::net::InetAddress(config.port, false); }
+    if (config.bind == "127.0.0.1")
+    {
+        return muduo::net::InetAddress(config.port, true);
+    }
+    if (config.bind == "0.0.0.0")
+    {
+        return muduo::net::InetAddress(config.port, false);
+    }
     return muduo::net::InetAddress(config.bind, config.port);
 }
-
 } // namespace
 
 struct StudyServer::Impl
@@ -51,15 +55,32 @@ struct StudyServer::Impl
     bool initialized = false;
 
     Impl(Settings cfg, std::string serverName)
-        : config(std::move(cfg)), db(config.database),
-          server(&loop, makeListenAddress(config), std::move(serverName)), signals(loop, server)
+        : config(std::move(cfg)),
+          db(config.database),
+          server(&loop, makeListenAddress(config), std::move(serverName)),
+          signals(loop, server)
     {
         muduo::Logger::setLogLevel(config.logRequests ? muduo::Logger::INFO : muduo::Logger::WARN);
-        if (!config.imageModel.empty()) { image.emplace(config.imageModel, config.imageLabels); }
-        if (config.speech) { speech.emplace(std::move(*config.speech)); }
-        if (config.redis) { redis.emplace(std::move(*config.redis)); }
-        if (config.broker) { outbox.emplace(db, std::move(*config.broker)); }
-        if (config.tls) { server.setSslConfig(*config.tls); }
+        if (!config.imageModel.empty())
+        {
+            image.emplace(config.imageModel, config.imageLabels);
+        }
+        if (config.speech)
+        {
+            speech.emplace(std::move(*config.speech));
+        }
+        if (config.redis)
+        {
+            redis.emplace(std::move(*config.redis));
+        }
+        if (config.broker)
+        {
+            outbox.emplace(db, std::move(*config.broker));
+        }
+        if (config.tls)
+        {
+            server.setSslConfig(*config.tls);
+        }
         server.setIoThreadCount(config.ioThreads);
         server.setWorkerThreadCount(config.workers);
         server.setMaxInFlightTasks(config.inflight);
@@ -72,8 +93,15 @@ struct StudyServer::Impl
         {
             throw std::runtime_error("API policy registration failed");
         }
-        if (redis && !http::redis::enableRateLimit(server, *redis, config.authRate, config.apiRate,
-                         config.rateWindow, config.trustProxy))
+        if (redis &&
+            !http::redis::enableRateLimit(
+                server,
+                *redis,
+                config.authRate,
+                config.apiRate,
+                config.rateWindow,
+                config.trustProxy
+            ))
         {
             throw std::runtime_error("Redis middleware registration failed");
         }
@@ -82,25 +110,44 @@ struct StudyServer::Impl
     void initializeSession()
     {
         std::unique_ptr<http::session::SessionStorage> storage;
-        if (redis) { storage = std::make_unique<http::redis::Storage>(*redis, config.sessionTtl); }
+        if (redis)
+        {
+            storage = std::make_unique<http::redis::Storage>(*redis, config.sessionTtl);
+        }
         else
         {
             storage = std::make_unique<http::session::MemorySessionStorage>();
         }
-        server.setSessionManager(std::make_unique<http::session::SessionManager>(
-            std::move(storage), config.sessionTtl, config.secureCookie));
+        server.setSessionManager(
+            std::make_unique<http::session::SessionManager>(
+                std::move(storage), config.sessionTtl, config.secureCookie
+            )
+        );
     }
 
     void initializeRouter()
     {
         if (!registerOperations(
-                server, db, redis ? &*redis : nullptr, outbox ? &*outbox : nullptr) ||
+                server, db, redis ? &*redis : nullptr, outbox ? &*outbox : nullptr
+            ) ||
             !http::app::registerWebRoutes(server, config.webRoot) ||
             !http::app::registerAccountRoutes(server, db, std::move(config.registerInviteCode)) ||
-            !http::app::registerMediaRoutes(server, db, image ? &*image : nullptr,
-                speech ? &*speech : nullptr, redis ? &*redis : nullptr, config.dailyTtsLimit) ||
-            !http::chat::registerChatRoutes(server, db, config.models, outbox.has_value(),
-                redis ? &*redis : nullptr, config.dailyChatLimit) ||
+            !http::app::registerMediaRoutes(
+                server,
+                db,
+                image ? &*image : nullptr,
+                speech ? &*speech : nullptr,
+                redis ? &*redis : nullptr,
+                config.dailyTtsLimit
+            ) ||
+            !http::chat::registerChatRoutes(
+                server,
+                db,
+                config.models,
+                outbox.has_value(),
+                redis ? &*redis : nullptr,
+                config.dailyChatLimit
+            ) ||
             (config.demos && !http::app::registerDemoRoutes(server, db)))
         {
             throw std::runtime_error("Route registration failed");
@@ -129,7 +176,10 @@ void StudyServer::setWorkerThreadCount(unsigned count)
 
 void StudyServer::initialize()
 {
-    if (impl_->initialized) { return; }
+    if (impl_->initialized)
+    {
+        return;
+    }
     impl_->initializeMiddleware();
     impl_->initializeSession();
     impl_->initializeRouter();
@@ -138,19 +188,17 @@ void StudyServer::initialize()
 
 void StudyServer::start()
 {
-    if (!impl_->initialized) { initialize(); }
-    if (impl_->outbox) { impl_->outbox->start(); }
+    if (!impl_->initialized)
+    {
+        initialize();
+    }
+    if (impl_->outbox)
+    {
+        impl_->outbox->start();
+    }
     impl_->server.start();
     std::cout << (impl_->config.tls ? "HTTPS" : "HTTP") << " server listening on "
               << impl_->config.bind << ":" << impl_->config.port << std::endl;
     impl_->loop.loop();
 }
-
-void runApplication()
-{
-    StudyServer server(Settings::fromEnvironment(), "StudyHttpServer");
-    server.initialize();
-    server.start();
-}
-
 } // namespace http::app

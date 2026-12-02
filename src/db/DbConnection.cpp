@@ -20,8 +20,13 @@ sql::mysql::MySQL_Driver *initializedDriver()
     {
         sql::mysql::MySQL_Driver *driver;
         explicit ThreadSetup(sql::mysql::MySQL_Driver *owner) : driver(owner)
-        { driver->threadInit(); }
-        ~ThreadSetup() { driver->threadEnd(); }
+        {
+            driver->threadInit();
+        }
+        ~ThreadSetup()
+        {
+            driver->threadEnd();
+        }
     };
     thread_local ThreadSetup onThisThread(driver);
     return driver;
@@ -29,7 +34,8 @@ sql::mysql::MySQL_Driver *initializedDriver()
 } // namespace
 
 DbConnection::DbConnection(
-    const std::string &host, const std::string &user, const std::string &password)
+    const std::string &host, const std::string &user, const std::string &password
+)
 {
     sql::ConnectOptionsMap options;
     options["hostName"] = sql::SQLString(host);
@@ -47,15 +53,15 @@ DbConnection::DbConnection(
 
 bool DbConnection::ping()
 {
-    if (!conn_) { return false; }
-
+    if (!conn_)
+    {
+        return false;
+    }
     try
     {
         initializedDriver();
         std::unique_ptr<sql::Statement> stmt(conn_->createStatement());
-
         std::unique_ptr<sql::ResultSet> result(stmt->executeQuery("SELECT 1"));
-
         return result->next() && result->getInt(1) == 1;
     }
     catch (const sql::SQLException &)
@@ -73,15 +79,20 @@ std::unique_ptr<sql::PreparedStatement> DbConnection::prepare(const std::string 
 void DbConnection::beginTransaction()
 {
     initializedDriver();
-    if (!conn_->getAutoCommit()) { throw std::logic_error("Transaction already active"); }
-
+    if (!conn_->getAutoCommit())
+    {
+        throw std::logic_error("Transaction already active");
+    }
     conn_->setAutoCommit(false);
 }
 
 void DbConnection::commitTransaction()
 {
     initializedDriver();
-    if (conn_->getAutoCommit()) { throw std::logic_error("No active managed transaction"); }
+    if (conn_->getAutoCommit())
+    {
+        throw std::logic_error("No active managed transaction");
+    }
 
     // 先提交事务，再恢复自动提交。
     conn_->commit();
@@ -91,7 +102,10 @@ void DbConnection::commitTransaction()
 void DbConnection::rollbackTransaction()
 {
     initializedDriver();
-    if (conn_->getAutoCommit()) { throw std::logic_error("No active managed transaction"); }
+    if (conn_->getAutoCommit())
+    {
+        throw std::logic_error("No active managed transaction");
+    }
 
     // 先撤销事务，再恢复自动提交。
     conn_->rollback();
@@ -103,7 +117,10 @@ bool DbConnection::resetForReuse() noexcept
     try
     {
         initializedDriver();
-        if (!conn_) { return false; }
+        if (!conn_)
+        {
+            return false;
+        }
 
         // 上个借用者可能留下了未提交事务。
         if (!conn_->getAutoCommit())
@@ -122,5 +139,4 @@ bool DbConnection::resetForReuse() noexcept
         return false;
     }
 }
-
 } // namespace http::db

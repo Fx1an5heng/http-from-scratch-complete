@@ -8,10 +8,9 @@
 
 namespace http::session
 {
-
 class Session
 {
-  public:
+public:
     Session(std::string id, std::chrono::seconds ttl);
 
     const std::string &id() const noexcept;
@@ -27,7 +26,7 @@ class Session
 
     std::unordered_map<std::string, std::string> snapshot() const;
 
-  private:
+private:
     std::string id_;
     std::chrono::seconds ttl_;
     std::chrono::steady_clock::time_point expiresAt_;
@@ -35,5 +34,4 @@ class Session
     mutable std::mutex mutex_;
     std::unordered_map<std::string, std::string> data_;
 };
-
 } // namespace http::session

@@ -10,7 +10,6 @@
 
 namespace
 {
-
 struct CliOverrides
 {
     std::optional<unsigned short> port;
@@ -39,25 +38,24 @@ CliOverrides parseCommandLine(int argc, char *argv[])
     {
         switch (opt)
         {
-        case 'p':
-            overrides.port = static_cast<unsigned short>(parseBound("-p", optarg, 1, 65535));
-            break;
-        case 't':
-            overrides.ioThreads = parseBound("-t", optarg, 1, 32);
-            break;
-        case 'w':
-            overrides.workers = parseBound("-w", optarg, 1, 32);
-            break;
-        case 'h':
-            overrides.showHelp = true;
-            return overrides;
-        default:
-            throw std::invalid_argument("Unsupported command line option");
+            case 'p':
+                overrides.port = static_cast<unsigned short>(parseBound("-p", optarg, 1, 65535));
+                break;
+            case 't':
+                overrides.ioThreads = parseBound("-t", optarg, 1, 32);
+                break;
+            case 'w':
+                overrides.workers = parseBound("-w", optarg, 1, 32);
+                break;
+            case 'h':
+                overrides.showHelp = true;
+                return overrides;
+            default:
+                throw std::invalid_argument("Unsupported command line option");
         }
     }
     return overrides;
 }
-
 } // namespace
 
 int main(int argc, char *argv[])
@@ -70,13 +68,20 @@ int main(int argc, char *argv[])
             std::cout << "Usage: " << argv[0] << " [-p port] [-t io_threads] [-w workers]\n";
             return 0;
         }
-
         auto config = http::app::Settings::fromEnvironment();
-        if (cli.port) { config.port = *cli.port; }
-
+        if (cli.port)
+        {
+            config.port = *cli.port;
+        }
         http::app::StudyServer server(std::move(config), "StudyHttpServer");
-        if (cli.ioThreads) { server.setIoThreadCount(*cli.ioThreads); }
-        if (cli.workers) { server.setWorkerThreadCount(*cli.workers); }
+        if (cli.ioThreads)
+        {
+            server.setIoThreadCount(*cli.ioThreads);
+        }
+        if (cli.workers)
+        {
+            server.setWorkerThreadCount(*cli.workers);
+        }
         server.initialize();
         server.start();
         return 0;

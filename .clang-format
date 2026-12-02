@@ -1,8 +1,39 @@
 BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++17
+
+# 缩进与纯正 Allman 大括号风格
 IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+AccessModifierOffset: -4
+IndentCaseLabels: true
+NamespaceIndentation: None
 BreakBeforeBraces: Allman
+
+# 禁止单行混搭（保持纯正 Allman，一致换行）
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortBlocksOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortLambdasOnASingleLine: Inline
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+
+# 行宽与整齐换行（避免阶梯式长对齐）
 ColumnLimit: 100
-AlignAfterOpenBracket: DontAlign
 ContinuationIndentWidth: 4
-AllowShortIfStatementsOnASingleLine: true
-AllowShortBlocksOnASingleLine: true
+AlignAfterOpenBracket: BlockIndent
+AlignOperands: DontAlign
+BinPackArguments: false
+BinPackParameters: false
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: NextLine
+LambdaBodyIndentation: Signature
+
+# 指针引用、头文件与空行控制
+PointerAlignment: Right
+SortIncludes: Never
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+InsertNewlineAtEOF: true
