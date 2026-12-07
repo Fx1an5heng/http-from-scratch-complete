@@ -354,7 +354,7 @@ void deleteConversation(
 
 struct Context
 {
-    unsigned lastSequence = 0;
+    unsigned lastSequence = 0;//乐观锁
     Json messages = Json::array();
     std::string model;
 };
@@ -609,6 +609,7 @@ void replyToConversation(
     }
     const auto &strategy = models.at(model);
     enforceDailyChatQuota(redis, dailyChatLimit, owner, response);
+    //流式专属逻辑
     ai::AIStrategy::Emit emit;
     ai::ModelCall call{request.requestId(), {}};
     if (stream)

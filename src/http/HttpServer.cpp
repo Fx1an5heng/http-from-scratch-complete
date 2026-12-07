@@ -695,8 +695,8 @@ void HttpServer::processRequestOnWorker(
     {
         response.setStreamCancellation([disconnected]
                                        { return disconnected->load(std::memory_order_relaxed); });
-        auto pending = std::make_shared<std::atomic_size_t>(0);
-        response.setEventSink(
+        auto pending = std::make_shared<std::atomic_size_t>(0);//限流
+        response.setEventSink(//扔回IO线程
             [this, conn, disconnected, pending](std::string bytes, bool finished)
             {
                 if (disconnected->load(std::memory_order_relaxed))
@@ -714,14 +714,7 @@ void HttpServer::processRequestOnWorker(
                 try
                 {
                     queueForConnection(
-                        conn,
-                        [this,
-                         conn,
-                         disconnected,
-                         pending,
-                         bytes = std::move(bytes),
-                         size,
-                         finished]
+                        conn,[this,conn,disconnected,pending,bytes = std::move(bytes),size,finished]
                         {
                             pending->fetch_sub(size, std::memory_order_relaxed);
                             if (!conn->connected() || disconnected->load(std::memory_order_relaxed))

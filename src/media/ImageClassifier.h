@@ -16,11 +16,11 @@ public:
     nlohmann::json classify(const std::string &image);
 
 private:
-    Ort::Env environment_;
-    Ort::Session session_;
+    Ort::Env environment_;//ONNX Runtime 全局运行环境
+    Ort::Session session_;//加载进内存的神经网络模型会话
     std::string inputName_;
-    std::string outputName_;
-    std::vector<std::string> labels_;
+    std::string outputName_;//模型输出节点名
+    std::vector<std::string> labels_;//1000 行英文分类词表
     std::mutex mutex_;
 };
 } // namespace http::media

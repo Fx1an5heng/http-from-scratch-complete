@@ -20,7 +20,7 @@ bool validHost(std::string_view value)
         return false;
     }
     std::string_view port;
-    if (value.front() == '[')
+    if (value.front() == '[')//[::1]:8080
     {
         auto end = value.find(']');
         if (end == std::string_view::npos)
@@ -44,7 +44,7 @@ bool validHost(std::string_view value)
         }
         port = rest.substr(1);
     }
-    else
+    else//my-api.example.com:8080
     {
         auto colon = value.find(':');
         auto host = value.substr(0, colon);
@@ -221,7 +221,7 @@ bool HttpContext::finishHeaders()
         request_.setContentLength(length);
         state_ = length == 0 ? kGotAll : kExpectBody;
     }
-    if (request_.hasHeader("Expect"))
+    if (request_.hasHeader("Expect"))//投石问路
     {
         if (!http11 || field::lowerName(request_.getHeader("Expect")) != "100-continue")
         {
@@ -265,7 +265,7 @@ bool HttpContext::readTrailer(std::string_view line)
 {
     if (line.empty())
     {
-        request_.setContentLength(decodedBody_.size());
+        request_.setContentLength(decodedBody_.size());//让上层感觉不到分块拼接
         request_.setBody(std::move(decodedBody_));
         state_ = kGotAll;
         return true;

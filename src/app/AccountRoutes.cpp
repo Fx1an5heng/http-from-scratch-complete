@@ -29,14 +29,14 @@ std::string hashPassword(std::string_view password)
     }
     std::array<char, 128> encoded{};
     const auto code = argon2id_hash_encoded(
-        2,
-        19456,
-        1,
+        2,//2轮
+        19456,//19MiB,防止人暴力破解
+        1,//单线程
         password.data(),
         password.size(),
         salt.data(),
         salt.size(),
-        32,
+        32,//输出摘要
         encoded.data(),
         encoded.size()
     );
