@@ -3,6 +3,7 @@ name: Linux build and tests
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -12,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -67,3 +68,47 @@ jobs:
           if grep -Fq '***Skipped' build/ctest.log; then
             exit 1
           fi
+
+  frontend-and-image:
+    name: Frontend tests and Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+        with:
+          package_json_file: frontend/package.json
+          cache: true
+          cache_dependency_path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Vitest
+        working-directory: frontend
+        run: pnpm test
+
+      - name: Type-check and build production assets
+        working-directory: frontend
+        run: pnpm build
+
+      - name: Build release image
+        run: docker build --tag "http-study:$GITHUB_SHA" .
+
+      - name: Verify packaged web assets and server executable
+        shell: bash
+        run: |
+          (cd frontend/dist && sha256sum index.html app.js app.css) |
+            docker run --rm -i --network none --entrypoint /bin/sh "http-study:$GITHUB_SHA" -ec '
+              test -x /opt/http-study/bin/tcp_server
+              cd "$HTTP_WEB_ROOT"
+              sha256sum --check -
+            '
